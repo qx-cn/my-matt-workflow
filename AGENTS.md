@@ -14,7 +14,7 @@
 
 每次修改本仓规则、模板或 Skill 时，对照下面四条核查：
 
-1. **保持精简、泛化与脱敏**：
+1. **保持精简泛化与脱敏**：
    - 模型自己读代码就能知道的事和通用常识不写进规则；只在发现 Agent 重复犯错或存在明确团队约束时才加规则，不在同一阶段塞过多细碎要求分散注意力。
    - 从单次业务复盘提炼规则时，先抽象成跨项目通用的原则（可配 1 组简短正向改写例子），绝不把单一项目的表名、字段、命令参数或单次排障特例写进通用规则或模板。
    - 本仓库托管于公开 GitHub，所有纳入版本控制的文件不写入企业内部域名、真实业务表名或专有业务代号。
@@ -27,7 +27,10 @@
 3. **手动触发与两级脚本兜底**：
    - Skill 的 `description` 用第三人称写清“做什么”和“什么时候用（触发词放前面）”，兼作 `/` 菜单说明与按需开启自动匹配时的触发依据。
    - 4 个核心 Skill 统一保持手动触发（`disable-model-invocation: true` 且 `openai.yaml` 设 `allow_implicit_invocation: false`），防止重型工作流被模型误触发；宿主设为手动触发后模型上下文看不到 Skill 描述，跨阶段衔接（如改飞书方案调 `my-doc-publish`）需在 `rules/global.md` 或上游 Skill 中显式指明路径。
-   - **能用脚本拦的就不靠加粗强调**：少堆满篇 `MUST / 必须 / 禁止`；反复强调仍漏掉的客观版式或结构要求写进确定性校验脚本（`./scripts/sync.sh --check`、`python3 skills/my-doc-publish/scripts/check_html.py <html路径>`、`python3 skills/my-doc-publish/scripts/check_feishu.py <xml路径> [board.json ...]`），在报错里直接写明怎么修。脚本门禁区分两级：客观必错或平台报错项报 `ERROR` 阻断发布，启发式可读性与构图提醒报 `WARN` 由作者逐条核查。审查本仓改动时，不用待审的新版 `my-review` 自己审批自己，改为对照本清单、修改前基线、权威依据和真实样本独立核查。
+   - **能用脚本拦的就不靠加粗强调**：少堆满篇 `MUST / 必须 / 禁止`，反复强调仍漏掉的客观版式或结构要求写进确定性校验脚本，并在报错里直接写明怎么修。
+     - 现有校验脚本：`./scripts/sync.sh --check`、`python3 skills/my-doc-publish/scripts/check_html.py <html路径>` 与 `python3 skills/my-doc-publish/scripts/check_feishu.py <xml路径> [board.json ...]`。
+     - 两级门禁：客观必错或平台报错项报 `ERROR` 阻断发布；启发式可读性与构图提醒报 `WARN`，由作者逐条核查。
+     - 本仓自审边界：审查本仓改动时，不用待审的新版 `my-review` 自己审批自己，改为对照本清单、修改前基线、权威依据和真实样本独立核查。
 4. **不要重新引入的废弃设计**：
    - 不重新引入双轨文档（同时维护重型代码级 `spec.md` 与评审 `design.md`）或独立 `decided.md` 流水账。
    - 不搞 Python 状态机、Ticket 状态管理、审查轮数计数器、强制 JSON 中间笔记或构建打包流程。

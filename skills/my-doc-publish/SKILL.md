@@ -58,11 +58,14 @@ disable-model-invocation: true
 | --- | --- | --- |
 | 跨组件时序图（`sequenceDiagram`） | Mermaid | 生命线和调用箭头自动对齐，按下文的 Mermaid 命令写入目标画板 |
 | 阶段对比矩阵、改造边界流程图、跨环境泳道图、分组状态图 | JSON DSL（默认） | Flex / Dagre 自动排版且文字与框体、连线自动绑定；动笔前先读 `lark-whiteboard` 的 `elements/schema.md`、`elements/style.md` 与对应 `scenes/*.md` |
-| 定制示意图、时间轴、非对称信息图或用户明确指定 SVG | SVG（按 `lark-whiteboard/routes/svg.md`） | 视觉自由度高，但实测 `whiteboard-cli --check` 会漏检独立 `<text>` 溢出 `<rect>`，须先本地渲染 PNG 并用 `Read` 肉眼核对；若两轮调整后文字仍溢出或节点仍重叠，可改用 JSON DSL。用户指定 SVG 时先说明预览问题，由用户决定是否更换格式 |
+| 定制示意图、时间轴、非对称信息图或用户明确指定 SVG | SVG（按 `lark-whiteboard/routes/svg.md`） | 视觉自由度高，但 `whiteboard-cli --check` 会漏检文字溢出，须本地渲染 PNG 并用 `Read` 肉眼核对 |
+
+使用 SVG 路线时注意两条回退前提：若两轮调整后文字仍溢出或节点仍重叠，改用 JSON DSL；若用户明确指定 SVG，先说明预览问题，由用户决定是否更换格式。
 
 ### 用横向宽屏构图并标清分区颜色
 
-- **画布外框、图注与宽屏比例**：排版时保留 `design.md` 里的结论图注，放在画板上方或下方，画布内顶部只放简短图题。JSON DSL 最外层包浅灰圆角画布框（`fillColor: "#F8FAFC"`、`borderColor: "#E5E6EB"`、`borderWidth: 1`、`borderRadius: 12`、`padding: 24`），顶部放独立加粗 `type: "text"` 标题（直接给 `frame` 设 `text` 或 `title` 不会生效）。整体保持约 `1.8:1 ~ 3:1` 的宽屏比例，5 步以上流程优先用 `rankdir: "LR"` 横向排布、左右分区框或上下并行分支，避免拉成高瘦单列 `TB` 长条。
+- **画布外框与图注**：排版时保留 `design.md` 里的结论图注，放在画板上方或下方，画布内顶部只放简短图题。JSON DSL 最外层包浅灰圆角画布框（`fillColor: "#F8FAFC"`、`borderColor: "#E5E6EB"`、`borderWidth: 1`、`borderRadius: 12`、`padding: 24`），顶部放独立加粗 `type: "text"` 标题（直接给 `frame` 设 `text` 或 `title` 不会生效）。
+- **宽屏比例**：整体保持约 `1.8:1 ~ 3:1` 的宽屏比例，5 步以上流程优先用 `rankdir: "LR"` 横向排布、左右分区框或上下并行分支，避免拉成高瘦单列 `TB` 长条。
 - **区域划分与框内内容**：用彩色虚线框（`borderDash: "dashed"`）或浅色底框区分本次改造范围与既有复用模块，或区分旧痛点与新收益。框内写清动作或模块名，并补 1 行简短职责或具体算例值。
 - **JSON 顶层样式与节点尺寸**：样式属性直接写在节点顶层（`fillColor`、`borderColor`、`borderWidth: 2`、`borderRadius: 8`、`textColor`），不嵌套在 `"style": {...}` 子对象里。带文字的业务 `rect` 设宽 `170~230`，`cylinder` 设固定宽 `120~200`，两者高度都设 `"fit-content"`，`cylinder` 不用 `fill-container`。
 - **连线写法**：
