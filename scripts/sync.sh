@@ -102,10 +102,10 @@ PY
 }
 
 # Include previous host Skill locations when finding stale repository links.
-active_skill_dirs=("$HOME/.agents/skills" "$HOME/.claude/skills")
+active_skill_dirs=("$HOME/.agents/skills" "$HOME/.claude/skills" "$HOME/.gemini/config/skills")
 legacy_skill_dirs=("$HOME/.cursor/skills" "$codex_home/skills")
 skill_dirs=("${active_skill_dirs[@]}" "${legacy_skill_dirs[@]}")
-scan_dirs=("${skill_dirs[@]}" "$HOME/.claude" "$codex_home" "$HOME/.grok")
+scan_dirs=("${skill_dirs[@]}" "$HOME/.claude" "$codex_home" "$HOME/.grok" "$HOME/.gemini/config")
 if [ -n "$workbuddy_home" ]; then
     active_skill_dirs+=("$workbuddy_home/skills")
     skill_dirs+=("$workbuddy_home/skills")
@@ -268,6 +268,7 @@ for source in "$repo"/skills/*; do
     [ -d "$source" ] || continue
     sync_link "$source" "$HOME/.agents/skills/${source##*/}"
     sync_link "$source" "$HOME/.claude/skills/${source##*/}"
+    sync_link "$source" "$HOME/.gemini/config/skills/${source##*/}"
     if [ -n "$workbuddy_home" ]; then
         sync_link "$source" "$workbuddy_home/skills/${source##*/}"
     fi
@@ -275,6 +276,7 @@ done
 sync_link "$repo/rules/global.md" "$HOME/.claude/CLAUDE.md"
 sync_link "$repo/rules/global.md" "$codex_home/AGENTS.md"
 sync_link "$repo/rules/global.md" "$HOME/.grok/AGENTS.md"
+sync_link "$repo/rules/global.md" "$HOME/.gemini/config/GEMINI.md"
 sync_mdc "$repo/rules/global.md" "$HOME/.cursor/rules/my-matt-global.mdc"
 if [ -n "$workbuddy_home" ]; then
     sync_link "$repo/rules/global.md" "$workbuddy_home/MEMORY.md"

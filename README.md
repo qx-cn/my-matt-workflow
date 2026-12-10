@@ -46,8 +46,8 @@ Grok Build、Claude Code 和 WorkBuddy 里敲 `/my-grill`，Codex 里敲 `$my-gr
 
 - **首次安装或更新 Skill**：在仓库根目录运行 `./scripts/sync.sh`，再跑 `./scripts/sync.sh --check` 检查（如机器保留 v1 旧版 `install-state.json`，首次升级运行 `./scripts/sync.sh --migrate-v1`）。
 - **软链与规则生成范围**：
-  - Skill 软链至 `~/.agents/skills/`（同时覆盖 Grok Build 桌面端、Terminal UI 与 Codex）和 `~/.claude/skills/`。
-  - `rules/global.md` 软链至 `~/.grok/AGENTS.md`（Grok Build Terminal UI，可用 `grok inspect` 核对）、`~/.claude/CLAUDE.md` 与 `${CODEX_HOME:-~/.codex}/AGENTS.md`。
+  - Skill 软链至 `~/.agents/skills/`（覆盖 Grok Build 桌面端、Terminal UI 与 Codex）、`~/.claude/skills/` 与 `~/.gemini/config/skills/`（Antigravity `agy`）。
+  - `rules/global.md` 软链至 `~/.grok/AGENTS.md`（Grok Build Terminal UI，可用 `grok inspect` 核对）、`~/.claude/CLAUDE.md`、`${CODEX_HOME:-~/.codex}/AGENTS.md` 与 `~/.gemini/config/GEMINI.md`（Antigravity `agy`）。
   - 自动生成普通文件 `~/.cursor/rules/my-matt-global.mdc`（`alwaysApply: true`）供 Grok Build 桌面端加载。
   - 设置绝对路径环境变量 `WORKBUDDY_CONFIG_DIR` 后按需启用 WorkBuddy 软链。
 - **Grok Build 注意事项**：改用 `~/.cursor/rules/my-matt-global.mdc` 自动同步后，首次启用请删掉桌面端 `Customize -> Rules` 中原有的手动“个人通用规则”，避免规则重复注入。Grok Build Cloud Agents 仅同步 `~/.cursor/skills/`，不同步 `~/.agents/skills/`。

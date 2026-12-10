@@ -1,6 +1,6 @@
 # my-matt-workflow 仓库准则
 
-本仓库维护跨宿主（Grok Build / Claude Code / Codex / WorkBuddy）共用的 4 个核心 Skill（`my-grill`、`my-tech-design`、`my-doc-publish`、`my-review`）、1 份个人通用规则 `rules/global.md`，以及脱敏回归评测集 `evals/`。
+本仓库维护跨宿主（Grok Build / Claude Code / Codex / Antigravity / WorkBuddy）共用的 4 个核心 Skill（`my-grill`、`my-tech-design`、`my-doc-publish`、`my-review`）、1 份个人通用规则 `rules/global.md`，以及脱敏回归评测集 `evals/`。
 
 ---
 
@@ -48,7 +48,7 @@
 安装软链正常不代表当前会话已经重新读取了最新规则，两件事要分开核实。
 
 - 本仓库在 `main` 分支维护，v1 旧版基线可用 `git show 16c03b5:<path>` 查看。
-- 运行 `./scripts/sync.sh` 建立本机 Grok Build、Claude Code、Codex（及按需开启的 WorkBuddy）软链与 `.mdc` 规则文件，并自动清理退役 Skill 的残留软链；日常修改后运行 `./scripts/sync.sh --check` 检查软链、生成文件一致性与 `rules/global.md` 的 4,000 字符上限。WorkBuddy 仅在设置环境变量 `WORKBUDDY_CONFIG_DIR` 时启用。
+- 运行 `./scripts/sync.sh` 建立本机 Grok Build、Claude Code、Codex、Antigravity（`~/.gemini/config/`）及按需开启的 WorkBuddy 软链与 `.mdc` 规则文件，并自动清理退役 Skill 的残留软链；日常修改后运行 `./scripts/sync.sh --check` 检查软链、生成文件一致性与 `rules/global.md` 的 4,000 字符上限。WorkBuddy 仅在设置环境变量 `WORKBUDDY_CONFIG_DIR` 时启用。
 - **宿主加载边界**（本同步方案面向本机桌面端与 CLI 会话）：
   - `~/.agents/skills/` 是 Grok Build 桌面端（Agents Window / classic IDE）与 Terminal UI（`grok`）唯一共同读取的用户级 Skill 目录。
   - Claude Desktop 的 Cowork 模式会跳过指向软链的 `CLAUDE.md`，且不加载本机 `~/.claude/skills/`。

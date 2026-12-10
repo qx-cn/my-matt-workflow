@@ -779,6 +779,12 @@ class SyncScriptTests(unittest.TestCase):
             self.assertTrue((wb / "skills" / "my-tech-design").is_symlink())
             self.assertTrue((home / ".grok" / "AGENTS.md").is_symlink())
             self.assertEqual((home / ".grok" / "AGENTS.md").resolve(), (REPO_ROOT / "rules" / "global.md").resolve())
+            self.assertTrue((home / ".gemini" / "config" / "GEMINI.md").is_symlink())
+            self.assertEqual(
+                (home / ".gemini" / "config" / "GEMINI.md").resolve(),
+                (REPO_ROOT / "rules" / "global.md").resolve(),
+            )
+            self.assertTrue((home / ".gemini" / "config" / "skills" / "my-tech-design").is_symlink())
             backups = list(claude_dir.glob("CLAUDE.md.bak.*"))
             self.assertEqual(len(backups), 1)
             self.assertEqual(backups[0].read_text(encoding="utf-8"), "old custom rules")
