@@ -12,12 +12,12 @@
 | --- | --- | --- |
 | 通用写作与行为规范 | [全局规则](../rules/global.md) | 避免多个 Skill 各自维护完整规范 |
 | 仓库约定与资料入口 | [仓库准则](../AGENTS.md) | 当前约定可直接找到，研究材料按需读取 |
-| 需求澄清与代码前置核查 | [澄清 Skill](../skills/my-grill/SKILL.md) | 先查源码再分批追问边界与取舍，源头避免自造黑话 |
-| 单一方案内容与增量契约写作 | [方案写作 Skill](../skills/my-tech-design/SKILL.md) | 剥离 XML/HTML/DSL 格式负担，专注读者视角、增量契约与配图策划 |
-| 飞书/画板/HTML 视觉排版与确定性校验 | [排版发布 Skill](../skills/my-doc-publish/SKILL.md) | 承接定稿 Markdown 独立处理留白分区、画板宽屏精修与两级脚本校验 |
-| 审核动作、盲读与复查上限 | [审核 Skill](../skills/my-review/SKILL.md) | 区分无背景文档盲读与源码审查，按路径引用原始规范文件，防止逼技术方案塞满内部代码细节 |
+| 需求澄清与代码前置核查 | [澄清 Skill](../skills/my-grill/SKILL.md) | 先查源码再分批追问边界与取舍，关键分岔对称对比利弊 |
+| 单一方案内容与增量契约写作 | [方案写作 Skill](../skills/my-tech-design/SKILL.md) | 剥离 XML/HTML/DSL 格式负担，专注读者视角、两层结构与配图策划 |
+| 飞书/画板/HTML 视觉排版与确定性校验 | [排版发布 Skill](../skills/my-doc-publish/SKILL.md) | 承接定稿 Markdown 独立处理视觉分层、画板构图与客观脚本校验 |
+| 审核动作、盲读与复查上限 | [审核 Skill](../skills/my-review/SKILL.md) | 区分无背景文档盲读与基线核实，按路径引用上游规范，不逼方案塞内部实现 |
 
-集中定义与必要的任务提醒可以并存。[Cursor Rules](https://cursor.com/docs/rules) 建议：“Reference files instead of copying their contents.” 本项目据此优先引用，保留执行需要的短提示，不在多处维护重复的完整定义；`my-review` 审查时同样按产物类型传入原始规范文件路径，不抄写上游条文副本。
+集中定义与必要的任务提醒可以并存。[Grok Build Rules（原 Cursor Rules）](https://docs.grok.com/build/agents-window/rules) 建议优先引用文件而非复制内容。本项目据此优先引用，保留执行需要的短提示，不在多处维护重复的完整定义；`my-review` 审查时同样按产物类型传入原始规范文件路径，不抄写上游条文副本。
 
 文件数和行数都不能单独证明维护成本下降。宿主运行时会将常驻规则、项目准则与所调用的 Skill 合并注入同一上下文，而 [Claude Code Memory](https://code.claude.com/docs/en/memory#write-effective-instructions) 指出：“if two instructions contradict each other, Claude may pick one arbitrarily”。
 
@@ -29,21 +29,41 @@
 
 - **提示链拆分降低单步负荷**：[Anthropic: Building Effective Agents](https://www.anthropic.com/engineering/building-effective-agents) 指出将复杂文档任务拆为顺序步骤可降低单次调用难度（原文：“trading off latency for higher accuracy, by making each LLM call an easier task”），并在 Appendix 2 提醒避免内容生成时背负繁重格式转义负担（原文：“Make sure there's no formatting 'overhead' such as... string-escaping any code it writes”）。
 - **并发约束叠加引发遵循率下降**：实证研究 [Large Language Models Can Follow Instructions, But Not Many at Once (ArXiv 2608.12426)](https://arxiv.org/abs/2608.12426)（测试 15 个模型在 k=1..12 条确定性约束下的表现）与 [When Instructions Multiply (ArXiv 2509.21051)](https://arxiv.org/abs/2509.21051) 表明，单次叠加多项约束时整体满足率显著衰减，其中结构类约束退化速度约为词汇约束的 2 倍。
-- **本地工程迁移边界**：上述论文仅针对单轮受控基准，不能直接换算为固定条数上限。结合本地实测观察，本项目采用“纯 Markdown 定稿 + 独立排版渲染 + 脚本两级校验”架构；同时遵循 [Claude Academy Subagents 指南](https://academy.claude.com/courses/introduction-to-subagents/using-subagents-effectively) 对串联子 Agent 丢失中间上下文（Sequential Subagent Pipelines）的警示，用定稿 `design.md` 交接已决定的需求和设计，在干净会话中由主 Agent 直接顺序完成写作与排版，仅在已积攒大量排障日志的长会话中才派子 Agent 隔离。
+- **本地工程迁移边界**：
+  - 上述论文仅针对单轮受控基准，不能直接换算为固定条数上限。
+  - 结合本地实测，本项目采用“纯 Markdown 定稿 + 独立排版渲染 + 客观脚本校验”架构。
+  - 同时遵循 [Claude Academy Subagents 指南](https://academy.claude.com/courses/introduction-to-subagents/using-subagents-effectively) 对串联子 Agent 丢失中间上下文（Sequential Subagent Pipelines）的警示，用定稿 `design.md` 交接已决定的需求与设计，在干净会话中由主 Agent 顺序完成写作与排版，仅在已积累大量排障日志的长会话中才派子 Agent 隔离。
 
-### 上下文与指示长度
+### 上下文与减法原则
 
 遇到长 diff 或被截断的输出，保留文件路径和已核实的位置，需要时再读取原文。Anthropic 将这类做法称为保留 “lightweight identifiers”，也建议为循环设置 “stopping conditions”。本仓在审查中按问题交回证据和缺口。若定向查询仍无进展，就交回部分结论，续查只补缺口。[上下文工程](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) · [构建 Agent](https://www.anthropic.com/engineering/building-effective-agents)
 
 简洁的目标是处在恰当的抽象高度（Right Altitude），而非单纯压缩字数或堆砌边缘特例：
 
-- **删减代码可读事实**：[Anthropic Skill 编写指南](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) 提醒：“Only add context Claude doesn't already have.” [Claude Code 官方最佳实践](https://code.claude.com/docs/en/best-practices) 给出明确删减判据：“1. Could it find this by reading the code? 2. Would it actually go and look? If both are yes, leave it out”。
-- **确定性门禁替代重复强调**：[Claude Code 官方最佳实践](https://code.claude.com/docs/en/best-practices) 指出反复加粗仍易漏掉的要求应升级为脚本或 Hook（“If you keep adding emphasis to a `CLAUDE.md` line and Claude still misses it, that's a sign the line belongs in a hook”），并指出即使另派模型检查也不具确定性（“A `prompt` or `agent` hook asks another model to decide, so it isn't deterministic either”）；[Steering Claude Code](https://claude.com/resources/articles/steering-claude-code-skills-hooks-rules-subagents-and-more) 强调 “A real guardrail needs to be deterministic”；[OpenAI Harness Engineering](https://openai.com/index/harness-engineering/) 同样强调在自定义校验报错中直接写明修复指令（“we write the error messages to inject remediation instructions into agent context”）。
-- **按需补充与正向改写例引导**：[Cursor Agent 最佳实践](https://cursor.com/blog/agent-best-practices) 建议仅在重复犯错时补充规则（“Start simple. Add rules only when you notice the agent making the same mistake repeatedly”）；[Context Engineering](https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents) 强调在脆弱特例与空泛口号之间保持平衡，用通用原则配简短正向改写例子引导行为。
+- **删减代码可读事实与补偿型复杂度**：
+  - [Anthropic Skill 编写指南](https://platform.claude.com/docs/en/agents-and-tools/agent-skills/best-practices) 提醒：“Only add context Claude doesn't already have.” [Claude Code 官方最佳实践](https://code.claude.com/docs/en/best-practices) 给出删减判据：“1. Could it find this by reading the code? 2. Would it actually go and look? If both are yes, leave it out”。
+  - [Anthropic: Unhobbling agent harnesses (2026-12)](https://claude.dev/blog/unhobbling-agent-harnesses/) 指出，为旧模型打的补丁（验证仪式、强硬语气词 MUST/CRITICAL、僵化步骤清单与强制子 Agent 委派）在新一代强模型上会拉高成本而不增收益（在其 44 题客服工单测试中分别拉高 11% 至 89% 成本；该数字受限于单模型 Opus 5.5 与客服任务，跨模型工程中仍须结合本地实测保留必要边界）。
+  - [Lessons from building Claude Code: How we use skills (2026-06)](https://claude.dev/blog/lessons-from-building-claude-code-how-we-use-skills/) 指出 Skill 最高价值的内容是真实踩坑点（Gotchas）与可复用脚本。
+  - [When to fold subagents into your main agent loop (2026-10)](https://claude.com/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop) 强调默认单主循环加按需加载，只在上下文膨胀、并行独立任务或盲读去偏时派子 Agent。
+- **确定性门禁与防范 Goodhart 刷分博弈**：
+  - [Claude Code 官方最佳实践](https://code.claude.com/docs/en/best-practices) 指出反复加粗仍易漏掉的客观要求应交给脚本或 Hook，[OpenAI Harness Engineering](https://openai.com/index/harness-engineering/) 强调在报错中注入修复指令。
+  - 本项目实战观察到：一旦校验脚本把主观文风指标（单段 `<code>` 个数、全文高亮次数、后半程色块配额、词表黑名单）列入清零目标，模型会为消告警而扒掉合法标识符的 `<code>` 或机械刷色块。
+  - 因此本仓确立“脚本只管客观机器问题、Skill 不复述脚本已拦细则（消除 Lint Leakage）”边界，并用 `check_md.py` 守住 Markdown 源稿底线。
+- **规则配置实证研究的结论边界与矛盾**：
+  - [Configuration Smells in AGENTS.md Files (arXiv:2606.15828v3)](https://arxiv.org/html/2606.15828v3) 通过灰文献综述与 100 个仓库静态分析归纳了 Lint Leakage（62%）、Context Bloat（42%）和 Skill Leakage（35%）等配置异味分类，但未跑 Agent 性能基准，不构成因果证明。
+  - [Evaluating AGENTS.md (arXiv:2602.11988)](https://arxiv.org/abs/2602.11988) 在开源 Python 仓上测得 LLM 自动生成的 `/init` 上下文文件会拉低成功率并抬高成本，而人类手写文件在 AGENTbench 上平均略升约 4%（步数与成本同样上升）。
+  - [Guardrails Beat Guidance (arXiv:2604.11088v2)](https://arxiv.org/html/2604.11088v2) 在单模型（Opus 4.6）与 58/35 道 Python 修 Bug 题上观察到具体负向护栏方向上优于空泛正向指令，且单任务通过率在 0 至 50 条规则内未见崩溃；但其单个条件未过 $p<0.05$ 且极性切分对阈值敏感，不可机械外推到多约束写作工作流。
+  - [Instruction Adherence (arXiv:2605.10039)](https://arxiv.org/abs/2605.10039) 在 1,650 次会话中发现会话内随步数增加的规则衰减（OR = 0.944）远大于静态文件结构差异；[Why Does CLAUDE.md Keep Growing? (arXiv:2608.11095v2)](https://arxiv.org/html/2608.11095v2) 揭示了不记录增改原因导致的“灾难性记忆增长”（其因果实验为极简 2 至 3 约束 toy world 且不含中文与 Skill）。
+  - 综合来看，长会话中静态规则必然衰减，需要通过“精简常驻全局规则 + 规则自身正面示范 + 局部脚本检查 + 真实难例回归集”组合应对。
+- **提示词自身文风示范与专家锚定防控**：
+  - [Anthropic Prompting Best Practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) 指出模型会模仿提示词自身的格式与文风（“The formatting style used in your prompt might influence Claude's response style”）。
+  - [Prompting Claude Fable 5.2](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2) 建议面向低上下文读者写短句、一句一意、主动语态，同时提醒硬性字数限制会把强模型行文切碎。
+  - [How AI agents shape experts' judgment calls (Anthropic, 2026-10)](https://www.anthropic.com/research/agents-judgment-calls) 实证 50 名专家在 Agent 带倾向推荐时有 86% 随其偏移且 77% 事后复述 Agent 论点却误以为出自独立判断；本仓据此在 `my-grill` 规定关键架构/契约分岔必须先对称呈现各方最强论据与代价。
+- **小型脱敏 Eval 闭环**：参考 [OpenAI: Testing Agent Skills Systematically with Evals](https://developers.openai.com/blog/eval-skills) 与 [How the Claude Code team does code review](https://claude.dev/blog/solving-code-review-at-anthropic/)，本仓在 `evals/cases.json` 沉淀真实踩坑脱敏难例，修改规则前后用同模型盲跑对照，避免凭感觉改词。
 
-[OpenAI 的 GPT-6 Astra 编写建议](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra) 强调精确的触发描述与按需展开材料，并提醒：“consider which models will use the instructions you leave behind”。这支持在经济档模型（如轻量快速模型）上实测拆分步骤与脚本兜底，不在未验证时盲目删掉关键边界。
+[OpenAI 的 GPT-6 Astra 编写建议](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra) 强调精确的触发描述、避免把 Skill 写成僵化行程单，并提醒：“consider which models will use the instructions you leave behind”。这支持在经济档模型（如轻量快速模型）上实测拆分步骤与客观脚本兜底，不在未验证时盲目删掉关键边界。
 
-[Claude Code Memory](https://code.claude.com/docs/en/memory#write-effective-instructions) 建议每份 `CLAUDE.md` “target under 200 lines”；[OpenAI Codex AGENTS.md 文档](https://developers.openai.com/codex/guides/agents-md) 说明默认合并上限为 32 KiB，WorkBuddy 则将 `MEMORY.md` 硬截断到 4,000 个字符（由 `scripts/sync.sh --check` 自动校验 `rules/global.md` 不超限）。确定性版式与画板碰撞检查统一交给 `check_html.py` 与 `check_feishu.py` 执行。
+[Claude Code Memory](https://code.claude.com/docs/en/memory#write-effective-instructions) 建议每份 `CLAUDE.md` “target under 200 lines”；[OpenAI Codex AGENTS.md 文档](https://developers.openai.com/codex/guides/agents-md) 说明默认合并上限为 32 KiB，WorkBuddy 则将 `MEMORY.md` 硬截断到 4,000 个字符（由 `scripts/sync.sh --check` 自动校验 `rules/global.md` 不超限）。本仓将低频浏览器操作细则从 `rules/global.md` 压缩为安全底线，使全局规则远低于上限并保留清晰排版与正向示例。
 
 ### 四项审核原则的依据
 
@@ -68,8 +88,11 @@
 - [Claude Code Best Practices](https://code.claude.com/docs/en/best-practices)：上下文管理和实际工作验证。
 - [Claude Code Memory](https://code.claude.com/docs/en/memory)：`CLAUDE.md` 与导入机制。原文说明“there's no guarantee of strict compliance”，且指出桌面端 **Cowork** 模式会跳过本身为软链的 `~/.claude/CLAUDE.md` 并不加载本机 `~/.claude/skills/`。
 - [OpenAI Codex Skills](https://developers.openai.com/codex/skills)：查 Codex 的本地 Skill 发现、软链支持和 `agents/openai.yaml` 调用配置。
-- [Cursor Rules](https://cursor.com/docs/rules)：查 User Rules、项目规则、作用范围和引用机制。
-- [Cursor Skills](https://cursor.com/docs/skills) 与 [Cursor Subagents](https://cursor.com/docs/subagents)：查手动调用、材料可见性和子 Agent 上下文（注意 **Cursor Cloud Agents** 仅同步 `~/.cursor/skills/`，不同步 `~/.agents/skills/`；本仓库软链脚本面向本机 IDE 与 CLI 会话）。
+- **Grok Build（原 Cursor，2026-11-30 更名）**（[更名公告](https://grok.com/news/cursor-is-now-grok-build)）：
+  - **规则加载**：见 [Agents Window Rules](https://docs.grok.com/build/agents-window/rules) 与 [Terminal UI AGENTS.md](https://docs.grok.com/build/features/project-rules)。账号级 User Rules 存于 `Customize -> Rules`（无官方 CLI/API 写入）；Terminal UI（`grok`）读取 `~/.grok/AGENTS.md`（可用 `grok inspect` 验证）。
+  - **本机 `.mdc` 自动同步**：本机桌面端实测自动加载 `~/.cursor/rules/*.mdc`（[Help 页](https://docs.grok.com/build/agents-window/help/customization/rules)提及该路径不随账号同步，[Customize 页](https://docs.grok.com/build/agents-window/customize-cursor)则将其归为 self-hosted worker 路径）。
+  - 本项目由 `scripts/sync.sh` 自动生成普通文件 `~/.cursor/rules/my-matt-global.mdc` 消除手动粘贴；若未来版本收紧该路径，可切换为 Plugin 或 `~/.cursor/hooks.json` `sessionStart` 注入。
+  - **Skills 与 Subagents**：见 [Agent Skills](https://docs.grok.com/build/agents-window/skills) 与 [Subagents](https://docs.grok.com/build/agents-window/subagents)。`~/.agents/skills/` 是桌面端 Agents Window 与 Terminal UI 唯一共同读取的用户级目录；Grok Build Cloud Agents 仍仅同步 `~/.cursor/skills/`，不同步 `~/.agents/skills/`。
 - WorkBuddy 本地适配：桌面端扫描配置根目录下的 `skills/`（跟随软链并支持 `disable-model-invocation`），并将配置根目录下的 `MEMORY.md` 作为用户级记忆注入（硬截断为 4,000 字符）；本仓库通过可选环境变量 `WORKBUDDY_CONFIG_DIR` 按需建立软链，避免在公开仓库硬编码路径。
 
 ### 授权与浏览器环境
@@ -83,19 +106,27 @@
 ### 模型提示与运行环境
 
 - **Google**：[Gemini 提示设计指南](https://ai.google.dev/gemini-api/docs/prompting-strategies) 说明：“These guidelines and templates are starting points.”
-- **Cursor**：[Harness 效率实践](https://cursor.com/blog/improved-token-efficiency) 讨论精简失去作用的指示、按需加载工具及子 Agent 的“coordination tax”；[Harness 迭代实践](https://cursor.com/blog/continually-improving-agent-harness) 将离线评估与实际使用反馈结合。
+- **Grok Build（原 Cursor 博客）**：[Harness 效率实践](https://cursor.com/blog/improved-token-efficiency) 讨论精简失去作用的指示、按需加载工具及子 Agent 的“coordination tax”；[Harness 迭代实践](https://cursor.com/blog/continually-improving-agent-harness) 将离线评估与实际使用反馈结合。
 - **DeepSeek**：[工具调用文档](https://api-docs.deepseek.com/guides/tool_calls/) 明确：“The model itself does not execute specific functions.”
 - **Google ADK**：[评估指南](https://adk.dev/evaluate/) 区分“Evaluate Trajectory and Tool Use”与“Evaluate the Final Response”。
 
 ### 单一设计文档与跨厂商实践取舍
 
-- **三级任务梯度与退役重叠多文档**：[Cursor Agent 最佳实践](https://cursor.com/blog/agent-best-practices) 指出极简单改动无需先写计划（“Not every task needs a detailed plan. For quick changes... jumping straight to the agent is fine”），[Cursor Dynamic Planning](https://cursor.com/blog/dynamic-planning-agents) 支持单人中等改动用内置动态计划；而 [Martin Fowler 站点对 Spec-Driven Development 的实测反思](https://martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html) 指出多步 SDD 工具生成大量重叠且照抄代码的 Markdown 文件，审查负担重于直接审代码（“They were repetitive, both with each other, and with the code that already existed... I'd rather review code than all these markdown files”）。本项目据此确立三级梯度：极小改动直接编码，单人中等改动用内置 Plan Mode，跨模块或需团队评审的需求在设计期默认维护一份本地 `design.md` 与对应的飞书文档（上线期按需另出《发布文档》与《测试报告》，涉及多独立子系统或不同评审团队的大型项目按评审边界拆分）。
+- **三级任务梯度与退役重叠多文档**：
+  - [Cursor Agent 最佳实践](https://cursor.com/blog/agent-best-practices) 指出极简单改动无需先写计划（“Not every task needs a detailed plan. For quick changes... jumping straight to the agent is fine”），[Cursor Dynamic Planning](https://cursor.com/blog/dynamic-planning-agents) 支持单人中等改动用内置动态计划。
+  - [Martin Fowler 站点对 Spec-Driven Development 的实测反思](https://martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html) 指出多步 SDD 工具生成大量重叠且照抄代码的 Markdown 文件（“They were repetitive, both with each other, and with the code that already existed... I'd rather review code than all these markdown files”）。
+  - 本项目据此确立三级梯度：极小改动直接编码，单人中等改动用内置 Plan Mode，跨模块或需团队评审的需求在设计期默认维护一份本地 `design.md` 与对应的飞书文档（上线期按需另出《发布文档》与《测试报告》，多独立子系统或多评审团队按评审边界拆分）。
 - **跨厂商冲突裁决（OpenAI / Google / 外部画板技能）**：
-  1. **对比 OpenAI Harness Engineering**：[OpenAI Harness Engineering](https://openai.com/index/harness-engineering/) 面向零人工编码的新建仓库，将多类文档入库 Git 并运行多轮自动互审循环，同时指出云端文档对仓库内 Agent 不可见（“Knowledge that lives in Google Docs... are not accessible to the system”）。本项目面向存量业务仓与飞书评审，只采纳其“守住不变量不微操实现”（“By enforcing invariants, not micromanaging implementations”）与“脚本报错注入修复指引”两条准则，并通过同步本地 `.agent/work/<主题>/design.md` 补齐编码会话的本地可读性。
-  2. **对比 Google Design Docs**：[Design Docs at Google](https://www.industrialempathy.com/posts/design-docs-at-google/) 反对在纯散文设计文档中粘贴表结构与接口定义（“copy-pasting complete schema definitions should be avoided”）。因本项目的 `design.md` 同时充当新会话编码的契约基线，故采取折中方案：只贴本次新增或修改的增量 DDL（如 `ALTER TABLE`）与变更 Proto 片段，不复制未改动的存量完整表结构。
-  3. **结合本机 `lark-whiteboard` 场景库与分流路线**：本机 `lark-whiteboard` 提供 JSON DSL 场景范式（`scenes/comparison.md`、`flowchart.md`、`swimlane.md`、`architecture.md`）以及 SVG 路由（`routes/svg.md`）。实测常规节点连线图走 JSON DSL 最稳（自动排版且文字与框体绑定），而 `whiteboard-cli --check` 会漏检 SVG 中独立 `<text>` 溢出 `<rect>`；因此 `my-doc-publish` 按图型分流：跨组件时序图用 Mermaid，常规流程图与对比图默认用 JSON DSL，定制示意图、时间轴或非对称信息图允许走 SVG 但须本地渲染 PNG 并用 `Read` 核查，两轮修不好则回退 JSON DSL。
-- **显式触发控制时机**：[Claude Code Skills 文档](https://code.claude.com/docs/en/skills) 指出设置 `disable-model-invocation: true` 会将 Skill 从模型自动匹配上下文中彻底移除（“removes the skill from Claude's context entirely”，[Cursor Skills](https://cursor.com/docs/skills) 同理，[OpenAI Codex Skills](https://developers.openai.com/codex/skills) 设 `allow_implicit_invocation: false`）。因此保留第三人称 `description` 服务于 `/` 菜单展示与按需开启自动匹配，而在 `rules/global.md` 飞书同步条显式指明 `~/.agents/skills/my-doc-publish/SKILL.md` 路径补齐调用链路。
-- **独立只读审查、跳过纯风格与会话纠偏**：[Claude Academy Subagents 指南](https://academy.claude.com/courses/introduction-to-subagents/using-subagents-effectively) 界定了独立审查的适用边界；[Claude Code 官方最佳实践](https://code.claude.com/docs/en/best-practices) 给出具体做法：派未见过编写过程的只读审查者避免作者思维定势（“A fresh reviewer does help, because it hasn't seen your reasoning”），代码审查跳过纯风格挑刺（`Skip style`）聚焦正确性与契约，在无关任务之间清空上下文（“/clear between unrelated tasks”），连续两次纠正失败就回退重开（“after two failed corrections run `/clear` and write a better prompt instead of a third”），修 Bug 先写失败测试再修复。[Cursor Agent 最佳实践](https://cursor.com/blog/agent-best-practices) 同样建议跑偏时回退重跑（“Revert the changes, refine the plan... and run it again”），[Design Docs at Google](https://www.industrialempathy.com/posts/design-docs-at-google/#implementation-and-iteration) 指出未上线系统的变更应同步更新设计文档。
+  - **对比 OpenAI Harness Engineering**：[OpenAI Harness Engineering](https://openai.com/index/harness-engineering/) 面向零人工编码新建仓，指出云端文档对仓库内 Agent 不可见（“Knowledge that lives in Google Docs... are not accessible to the system”）。本仓采纳其“守住不变量不微操实现”与“报错注入修复指引”，并同步本地 `.agent/work/<主题>/design.md`。
+  - **对比 Google Design Docs**：[Design Docs at Google](https://www.industrialempathy.com/posts/design-docs-at-google/) 反对在纯散文设计文档中粘贴表结构与接口定义（“copy-pasting complete schema definitions should be avoided”）。因本项目的 `design.md` 同时充当新会话编码的契约基线，故采取折中方案：只贴本次新增或修改的增量 DDL（如 `ALTER TABLE`）与变更 Proto 片段，不复制未改动的存量完整表结构。
+  - **结合本机 `lark-whiteboard` 场景库与分流路线**：本机 `lark-whiteboard` 提供 JSON DSL 场景范式（`scenes/comparison.md`、`flowchart.md`、`swimlane.md`、`architecture.md`）与 SVG 路由（`routes/svg.md`）。因 `whiteboard-cli --check` 会漏检 SVG 中独立 `<text>` 溢出 `<rect>`，本仓按图型分流：时序图用 Mermaid，常规流程图与对比图默认用 JSON DSL，定制图走 SVG 须本地渲染 PNG 并用 `Read` 核查，两轮修不好则回退 JSON DSL。
+- **显式触发控制时机**：
+  - [Claude Code Skills 文档](https://code.claude.com/docs/en/skills) 指出设置 `disable-model-invocation: true` 会将 Skill 从模型自动匹配上下文中彻底移除（“removes the skill from Claude's context entirely”，[Grok Build Skills](https://docs.grok.com/build/agents-window/skills) 同理，[OpenAI Codex Skills](https://developers.openai.com/codex/skills) 设 `allow_implicit_invocation: false`）。
+  - 因此保留第三人称 `description` 服务于 `/` 菜单展示，并在 `rules/global.md` 提醒按需调用 `/my-doc-publish` 或读取已定位的 `my-doc-publish/SKILL.md`，不硬编码特定宿主目录路径。
+- **独立只读审查与会话纠偏**：
+  - [Claude Academy Subagents 指南](https://academy.claude.com/courses/introduction-to-subagents/using-subagents-effectively) 界定了独立审查的适用边界；[Claude Code 官方最佳实践](https://code.claude.com/docs/en/best-practices) 建议派未见过编写过程的只读审查者避免思维定势（“A fresh reviewer does help, because it hasn't seen your reasoning”），代码审查跳过纯风格挑刺（Skip style）。
+  - [Claude Code 官方最佳实践](https://code.claude.com/docs/en/best-practices) 建议无关任务间清空上下文（“/clear between unrelated tasks”），连续两次纠正失败就回退重开（“after two failed corrections run `/clear` and write a better prompt instead of a third”），修 Bug 先写失败测试再修复。
+  - [Cursor Agent 最佳实践](https://cursor.com/blog/agent-best-practices) 建议跑偏时回退重跑（“Revert the changes, refine the plan... and run it again”）；[Design Docs at Google](https://www.industrialempathy.com/posts/design-docs-at-google/#implementation-and-iteration) 指出未上线系统的变更应同步更新设计文档。
 
 ---
 
@@ -104,37 +135,50 @@
 ### Google 官方写作指南与领域统一语言
 
 - **术语与统一语言**：[Google Words](https://developers.google.com/tech-writing/one/words)（“apply the same unambiguous word or term consistently”）与 [Martin Fowler: Ubiquitous Language](https://martinfowler.com/bliki/UbiquitousLanguage.html) 强调在代码、文档与讨论中使用同一套领域词汇。团队日常固定直呼英文的服务简称、动作词与对象名（如 Approve、Reject、Dry Run、Webhook）原样保留英文，不按字面猜全称机翻或在多套中文译名间摇摆。
-- **消除句内罗列与渐进式展开**：[Lists and tables](https://developers.google.com/tech-writing/one/lists-and-tables) 指出句内堆砌多项的 Embedded list 难于扫读（“Try to transform embedded lists into either bulleted lists or numbered lists”），并要求表格单元格精炼（“concise cell content”）；[Organizing large documents](https://developers.google.com/tech-writing/two/large-docs) 强调渐进式展开，不在开头倾倒边缘概念。本项目据此在 `TEMPLATES.md` 固化状态矩阵、存量接口校验切换表、跨组件时序图（[Fowler: State Machine](https://martinfowler.com/dslCatalog/stateMachine.html) 与 [Decision Table](https://martinfowler.com/dslCatalog/decisionTable.html)）及边缘兼容收尾小表，并用脚本检查分号连串罗列与超长单元格。
+- **消除句内罗列与渐进式展开**：
+  - [Lists and tables](https://developers.google.com/tech-writing/one/lists-and-tables) 指出句内堆砌多项的 Embedded list 难于扫读（“Try to transform embedded lists into either bulleted lists or numbered lists”），并要求表格单元格精炼（“concise cell content”）。
+  - [Organizing large documents](https://developers.google.com/tech-writing/two/large-docs) 强调渐进式展开，不在开头倾倒边缘概念。
+  - 本项目据此在 `TEMPLATES.md` 固化状态矩阵、存量接口校验切换表、跨组件时序图（[Fowler: State Machine](https://martinfowler.com/dslCatalog/stateMachine.html) 与 [Decision Table](https://martinfowler.com/dslCatalog/decisionTable.html)）及边缘兼容收尾小表，并用脚本检查分号连串罗列与超长单元格。
 - **标题与图示**：[Headings and titles](https://developers.google.com/style/headings) 支持简短动宾或名词短语作为章节标题，不手写序号；[Illustrating](https://developers.google.com/tech-writing/two/illustrations) 提出先写结论式图注再画图（“write the caption before creating the illustration... They explain the takeaway”），并限制单图信息密度（“strive to avoid visual run-ons”）。
 
 ### 中文防造词机制与科学作图闭环
 
-- **选材精简而非压缩句子（防止删语法成分造半截话）**：[Anthropic: Prompting Claude Fable 5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5) 明确区分了“可读”与“简短”，指出压短篇幅靠的是裁剪无关信息，而非把句子压成残缺片段、缩写或箭头符号串（原文：“Being readable and being concise are different things, and readability matters more. The way to keep output short is to be selective about what you include (drop details that don't change what the reader would do next), not to compress the writing into fragments, abbreviations, arrow chains like A → B → fails, or jargon”）。同时结合中文重意合、主题突出的语法特征，本项目允许同主题连续动作承前省略主语，仅在切换执行方或对象时交代归属，并用“表内放 1 至 2 行完整短结论、复杂前提移至表下分点详述”的结构减负，不靠删掉前提和因果来硬凑短句。
+- **选材精简而非压缩句子**：
+  - [Anthropic: Prompting Claude Fable 5](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5) 区分“可读”与“简短”：压短靠删无关细节，而非压成残片、缩写或箭头串（“readability matters more... not to compress the writing into fragments, abbreviations, arrow chains like `A → B → fails`, or jargon”）。
+  - 结合中文重意合、主题突出的语法特征，本项目允许同主题连续动作承前省略主语，仅在切换执行方或对象时交代归属，并用“表内放 1 至 2 行完整短结论、复杂前提移至表下分点详述”的结构减负，不靠删掉前提和因果硬凑短句。
 - **研究观察与本项目实战边界**：
   - **论文各自结论（不跨范围外推）**：
     - [Liang et al. (IJCNLP-AACL 2026)](https://aclanthology.org/2026.aacl-long.164.pdf) 指出汉语复合构词具有高动态生产力（原文：“reflected in the productivity of compounding, where morphemes are combined through word-formation relations to create interpretable lexical forms”）；《中国科技术语》2026 年 [《“大语言模型”相关新词造词特点分析》](https://www.term.org.cn/CN/10.12339/j.issn.1673-8578.2026.02.006) 指出大模型相关新词集中体现为缩略与外语直译。
     - [ACL 2025 (Lost in Literalism)](https://aclanthology.org/2025.acl-long.630.pdf) 与 [WMT 2026 (MELT)](https://aclanthology.org/2026.wmt-main.25/) 观察到模型在中文生成中仍会残留英文修饰骨架；[MT Summit 2025](https://aclanthology.org/2025.mtsummit-1.8/) 显示英译中机译语料的转折连词频率超过原生中文新闻两倍。
     - [PNAS 2025](https://www.pnas.org/doi/10.1073/pnas.2422455122) 观察到指令微调模型在英文语料上的名词化（Nominalization）频率高于人类基线。
-    - [ArXiv 2506.05339](https://doi.org/10.48550/arxiv.2506.05339) 与 [ACL 2025](https://doi.org/10.18653/v1/2025.acl-long.1308) 证实偏好模型（奖励模型与 LLM 评估器）对冗长（`length`）、专业行话（`jargon`）以及列表、加粗等特定格式模式存在显著偏置（“strong biases towards specific format patterns”）。
+    - [ArXiv 2506.05339](https://doi.org/10.48550/arxiv.2506.05339) 与 [ACL 2025](https://doi.org/10.18653/v1/2025.acl-long.1308) 证实偏好模型（奖励模型与 LLM 评估器）对冗长（length）、专业行话（jargon）以及列表、加粗等特定格式模式存在显著偏置（“strong biases towards specific format patterns”）。
   - **本项目实战观察与历史取舍**：
     - 在中文技术方案实战中，模型常把动词压到句尾堆成偏正名词词组或喊四字公文口号（属于本项目实战观察，非上述英文论文直接结论）；因此我们在动作和规则句中推行“具体动词开头”，而章节标题与分类标签仍按 Google Headings 允许简短自然的日常名词短语。
     - 本仓的工程文档保留便于核对的列表和表格。通用 `humanizer` 面向英文维基百科风格的散文，直接套用其列表改写建议，可能把逐项可查的条件写进同一段。
-  - **用正向例句指导写作**。在要求模型避免特定词的实验中，作者将观察到的违规分为两类，其中 87.5% 属于 “priming failure”。另一项研究用合成语料测试五个模型同时遵循多条指令的表现。两项研究的实验条件都不同于中文工程文档写作。本仓选择在规则中给正向改写例子，在生成后用 `check_feishu.py` 的 `WARN` 提醒作者核对可疑用词。[Semantic Gravity Wells](https://arxiv.org/abs/2601.08070) · [Prompt Design at Scale](https://arxiv.org/abs/2607.19257) · [Anthropic 提示指南](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)
-  - **三项落地举措**：① 选用代码真实标识符与现代汉语日常词，把源码注释中的生硬译词转译为日常动宾短句，参考 [中文技术文档写作风格指南](https://zh-style-guide.readthedocs.io/_/downloads/zh-cn/latest/pdf/) 与 [简明技术中文规范](https://github.com/mzopedia/simplified-technical-chinese/blob/HEAD/%E8%A7%84%E8%8C%83.md)；② 在 `TEMPLATES.md` 区分格式样例型文件与需列全量映射表的业务路由/字典配置，避免单业务长样本过拟合；③ 通过初稿白板口头复述自检和关键评审稿 `my-review` 盲读消除同会话自检盲点（参考 [WMT 2026 MELT](https://aclanthology.org/2026.wmt-main.25/)“verification contributes most to quality improvement”）。
+  - **用正向例句指导写作**：在禁止特定词的实验中，87.5% 的违规属于 priming failure（[Semantic Gravity Wells](https://arxiv.org/abs/2601.08070)）；多指令合成评测见 [Prompt Design at Scale](https://arxiv.org/abs/2607.19257) 与 [Anthropic 提示指南](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices)。
+  - 两项研究条件均不同于中文工程文档写作，本仓选择在 `rules/global.md` 提供简短正向改写例，不在脚本里维护固定词表黑名单。
+  - **三项落地举措**：
+    - 选用代码真实标识符与现代汉语日常词，把源码注释中的生硬译词转译为日常动宾短句（参考 [中文技术文档写作风格指南](https://zh-style-guide.readthedocs.io/_/downloads/zh-cn/latest/pdf/) 与 [简明技术中文规范](https://github.com/mzopedia/simplified-technical-chinese/blob/HEAD/%E8%A7%84%E8%8C%83.md)）。
+    - 在 `TEMPLATES.md` 区分格式样例型文件与需列全量映射表的业务路由/字典配置，避免单业务长样本过拟合。
+    - 通过 `check_md.py` 源稿客观检查与关键评审稿 `my-review` 独立盲读消除同会话自检盲点（移除“白板默念”仪式；参考 [WMT 2026 MELT](https://aclanthology.org/2026.wmt-main.25/)“verification contributes most to quality improvement”）。
   - **审查意见自身的表达边界（本项目工程判断）**：审查报告同样由模型生成，如果只要求查别人、不约定自身怎么写，容易输出空泛套话或把生硬改写稿带回定稿。因此 `my-review` 显式把分级与输出要求传给审查子 Agent，用“同事当面提问题”加 1 句正向示范定下表达口径（不写反面套话例句），约定只指卡点不必整段代写，并在修复阶段要求主 Agent 按写作规范自行重写。
 - **配图策划与预览复核**：
-  - **四层嵌套与空间索引理论**：[Tamara Munzner: A Nested Model for Visualization Design and Validation (IEEE TVCG 2009)](https://www.cs.ubc.ca/labs/imager/tr/2009/NestedModel/NestedModel.pdf) 将可视化设计拆为问题定性、数据与操作抽象、视觉编码选型和布局算法四层，指出上游选材失误必然导致下游级联失效（原文：“an upstream error inevitably cascades to all downstream levels. If a poor choice was made in the abstraction stage, then even perfect visual encoding and algorithm design will not create a visualization system that solves the intended problem”）。[Larkin & Simon (Cognitive Science 1987)](https://doi.org/10.1111/j.1551-6708.1987.tb00863.x) 证明好图之所以胜过千言，在于把同一阶段或同一对象的新旧状态摆在相邻空间位置降低工作记忆负荷；[Daniel Moody: The "Physics" of Notations (IEEE TSE 2009)](https://doi.org/10.1109/tse.2009.67) 提出 **Cognitive Fit**（“visual horses for cognitive courses”，不同认知问题用不同图型）、**Complexity Management**（用模块化包含框管理复杂度，不拉单列长链）与 **Dual Coding**（边界框虚实、色彩语义与精炼文字互补）。
+  - **四层嵌套理论**：[Tamara Munzner: A Nested Model for Visualization Design and Validation (IEEE TVCG 2009)](https://www.cs.ubc.ca/labs/imager/tr/2009/NestedModel/NestedModel.pdf) 将可视化设计拆为问题定性、数据与操作抽象、视觉编码选型和布局算法四层，指出上游选材失误必然级联到下游（原文：“an upstream error inevitably cascades to all downstream levels”）。
+  - **空间索引与符号学原则**：[Larkin & Simon (Cognitive Science 1987)](https://doi.org/10.1111/j.1551-6708.1987.tb00863.x) 证明相邻摆放同一对象的新旧状态可降低工作记忆负荷；[Daniel Moody (IEEE TSE 2009)](https://doi.org/10.1109/tse.2009.67) 提出 Cognitive Fit、Complexity Management 与 Dual Coding 三原则。
   - Google 技术写作课建议先写图注，“It is often helpful to write the caption before creating the illustration.” 架构图的内容和边界取决于读者需要回答的问题。[Google 技术写作](https://developers.google.com/tech-writing/two/illustrations) · [Architects Zoom In and Out](https://architectelevator.com/architecture/architects-zoom/) · [C4 图示约定](https://c4model.com/diagrams/notation)
-  - 在文本生成可编辑图的研究中，Feynman 先选择内容、规划代码，再迭代调整。VISTA 用确定性算法布局，再结合源码和实图修正局部问题。这些实验评估各自的作图系统。本仓的分工是由 `my-tech-design` 写结论图注、选算例和改动边界、确定图型，再由 `my-doc-publish` 渲染并核对预览。[DiagramAgent](https://openaccess.thecvf.com/content/CVPR2025/html/Wei_From_Words_to_Structured_Visuals_A_Benchmark_and_Framework_for_CVPR_2025_paper.html) · [Feynman](https://arxiv.org/abs/2603.12597) · [VISTA](https://aclanthology.org/2026.emnlp-main.2403/)
+  - 可编辑图研究（[DiagramAgent](https://openaccess.thecvf.com/content/CVPR2025/html/Wei_From_Words_to_Structured_Visuals_A_Benchmark_and_Framework_for_CVPR_2025_paper.html) · [Feynman](https://arxiv.org/abs/2603.12597) · [VISTA](https://aclanthology.org/2026.emnlp-main.2403/)）采用“先选内容规划、再确定性布局与实图修局部”。本仓对应由 `my-tech-design` 策划图注与边界、`my-doc-publish` 渲染核图。
 - **扫读分组与长文后半程防控**：
   - **视觉信号与中文排版**：[NN/g Layer-Cake Scanning](https://www.nngroup.com/articles/layer-cake-pattern-scanning/) 与多媒体学习信号原则（[Mayer 综述引述](https://doi.org/10.47941/jep.3588)、[Cognitive Processing 实验](https://link.springer.com/article/10.1007/s10339-020-01002-5)）支持用分组色块、浅灰表头与适度关键词标记降低扫读负荷；W3C [中文排版需求 CLReq](https://www.w3.org/TR/clreq/#emphases) 指出汉字印刷一般不用机械斜体。
-  - **长文本后半程衰减防控**：[LongWeave (arXiv:2510.24345)](https://arxiv.org/abs/2510.24345) 证实模型遵循指令的能力随生成长度增加而逐段衰减（原文：“Stepwise deviations show that the ability to follow instructions gets worse as the output becomes longer”），[VOLTBench (arXiv:2605.01357)](https://arxiv.org/html/2605.01357) 记录了长文生成中后段的跳节现象（`Section Skipping`）。在本仓样本里还观察到文档后半篇缺少层次或漏写《方案取舍》，因此把这两项列入核查。上述长文基准没有测试飞书 XML。
-  - **三层落地职责划分**：
-    1. **脚本校验**（`check_feishu.py` 与 `check_html.py`）：
-       - `ERROR` 阻断客观必错或平台报错项（`check_html.py` 只检查客观结构 `ERROR`）。两脚本覆盖 XML 语法与嵌套禁令、冗余 `<ol seq="auto">`、双码点变体 emoji、占位符、标题跳级、章节分割线与相邻块空行、无灰底表头、中文斜体与非链接下划线、破折号、`<callout>` 小标题紧贴或尾冒号、表内超长命令、极端文字墙，以及画板 Schema 错配与客观压框。
-       - `check_feishu.py` 另用 `WARN` 提醒启发式可读性与构图问题，由作者逐条核查。覆盖偏长段落或列表、窄格偏长、分号或斜杠枚举罗列、密集 `<code>` 灰框、标题含顿号、疑似夸张或重复词、后半程视觉偏淡或无标色、技术方案未见《方案取舍》、折线节点端缺显式锚点，以及画板高瘦长链或节点偏多。
-    2. **Skill 默认结构与视觉映射**（`my-tech-design` 自动衔接 `my-doc-publish`）：分清背景与实施难点、突出改造前后对比、业务规则配置列全量映射表、按三步策划配图，在发布阶段复核预览、全篇各章保持一致视觉层次。
-    3. **人工微调留白**：将画板像素级拖拽、特定参会人关注点的临时标黄及等价表格/卡片取舍留给作者在飞书页面微调。
+  - **长文本后半程衰减防控**：[LongWeave (arXiv:2510.24345)](https://arxiv.org/abs/2510.24345) 证实遵循指令能力随输出变长逐段衰减（“Stepwise deviations show that the ability to follow instructions gets worse as the output becomes longer”），[VOLTBench (arXiv:2605.01357)](https://arxiv.org/html/2605.01357) 记录了中后段跳节现象（Section Skipping）。本仓保留《方案取舍》缺失 `WARN` 核查，不再用后半程色块计数器强行配额。
+- **三层落地职责划分**：
+  1. **客观脚本校验**（`check_md.py`、`check_feishu.py` 与 `check_html.py`）：
+     - `check_md.py` 守住 Markdown 源稿底线：`ERROR` 拦未清理占位符、源码行号泄露、破折号与标题跳级；`WARN` 提醒超长单条列表（>240 字宽）、文字墙与单行多组箭头串，不写易误报的中文双否或括号正则。
+     - `check_feishu.py` 的 `ERROR` 阻断飞书 XML 语法与平台嵌套禁令、标题与留白错误、无灰底表头、破折号与占位符、极端文字墙、超长表内命令及画板 JSON Schema/压框；`WARN` 仅保留结构与构图提醒，不设主观色块配额、行内 `<code>` 上限或词表黑名单。
+     - `check_html.py` 只检查客观结构 `ERROR`（未替换占位符、导航断链、窄栏表格/代码块、对比卡缺列表）。
+  2. **单文档两层结构与增量演进规程**（`my-tech-design` 衔接 `my-doc-publish`）：
+     - 复杂技术方案在同一文档内分“上半区评审主干 + 下半区编码契约与验收明细附录”，破解单文档兼顾 5 分钟评审与完整编码契约的体量张力。
+     - 修改存量文档时禁止往旧 bullet 或括号硬塞新条件，遵循 [WMT 2026 MELT](https://doi.org/10.18653/2026.wmt-main.25) 与社区中文实证（[lieflat-less-ai-tone](https://raw.githubusercontent.com/larashero3-dotcom/lieflat-less-ai-tone/master/RESEARCH.md) 触发标记可定位原则，注意该研究语料为中文散文而非工程方案）的“先定位、最小改写、信息守恒”底线。
+  3. **人工微调留白**：将画板像素级拖拽、特定参会人关注点的临时标黄及等价表格/卡片取舍留给作者在飞书页面微调。
 
 ---
 

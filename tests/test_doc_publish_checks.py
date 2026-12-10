@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Zero-dependency regression tests for check_feishu.py and check_html.py."""
+"""Zero-dependency regression tests for check_feishu.py, check_html.py, check_md.py, and sync.sh."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = REPO_ROOT / "skills" / "my-doc-publish" / "scripts"
+DESIGN_SCRIPTS_DIR = REPO_ROOT / "skills" / "my-tech-design" / "scripts"
 TEMPLATE_HTML = REPO_ROOT / "skills" / "my-doc-publish" / "assets" / "TEMPLATE.html"
 
 
@@ -26,6 +27,7 @@ def load_module(name: str, path: Path):
 
 check_feishu = load_module("check_feishu", SCRIPTS_DIR / "check_feishu.py")
 check_html = load_module("check_html", SCRIPTS_DIR / "check_html.py")
+check_md = load_module("check_md", DESIGN_SCRIPTS_DIR / "check_md.py")
 
 
 class CheckFeishuXmlTests(unittest.TestCase):
@@ -189,8 +191,8 @@ class CheckFeishuXmlTests(unittest.TestCase):
         self.assertTrue(any("连续多段正文" in w for w in warnings))
         self.assertTrue(any("顿号" in w for w in warnings))
         self.assertTrue(any("段落偏长" in w for w in warnings))
-        self.assertTrue(any("疑似夸张词" in w for w in warnings))
-        self.assertTrue(any("<code> 灰框" in w for w in warnings))
+        self.assertFalse(any("疑似夸张词" in w for w in warnings))
+        self.assertFalse(any("<code> 灰框" in w for w in warnings))
         self.assertTrue(any("单条列表偏长" in w for w in warnings))
         self.assertTrue(any("表格单元格偏长" in w for w in warnings))
         self.assertTrue(any("表格单元格内连用了" in w for w in warnings))
@@ -212,7 +214,7 @@ class CheckFeishuXmlTests(unittest.TestCase):
         self.assertTrue(any("严重文字墙" in e for e in errors_ext))
         self.assertTrue(any("严重文字砖" in e for e in errors_ext))
         self.assertTrue(any("单段内连用了 3 个分号" in w for w in warnings_ext))
-        self.assertTrue(any("疑似重复词" in w for w in warnings_ext))
+        self.assertFalse(any("疑似重复词" in w for w in warnings_ext))
         self.assertTrue(any("斜杠挤在同一格" in w for w in warnings_ext))
         # <li><p> must not emit duplicate semicolon warnings from both <li> and <p>
         li_semicolon_warns = [w for w in warnings_ext if "条目一" in w]
@@ -286,7 +288,7 @@ class CheckFeishuXmlTests(unittest.TestCase):
         self.assertIn("上方缺少 <p></p>", errors[0])
         self.assertEqual(warnings, [])
 
-    def test_long_doc_second_half_and_tradeoff_are_warnings(self) -> None:
+    def test_long_doc_tradeoff_warning_without_visual_color_quotas(self) -> None:
         body = "这是用来填充章节长度的正常说明文字。" * 50
         xml = f"""
         <title>支付路由改造技术方案</title>
@@ -311,7 +313,8 @@ class CheckFeishuXmlTests(unittest.TestCase):
         """
         errors, warnings, _ = self._run_xml(xml)
         self.assertEqual(errors, [])
-        self.assertTrue(any("文档后半程章节无任何高亮" in w for w in warnings))
+        self.assertFalse(any("文档后半程" in w for w in warnings))
+        self.assertFalse(any("重点高亮" in w for w in warnings))
         self.assertTrue(any("方案取舍" in w for w in warnings))
 
 
@@ -363,6 +366,7 @@ class CheckFeishuBoardTests(unittest.TestCase):
             "version": 2,
             "nodes": [
                 {"type": "cylinder", "id": "db", "width": "fill-container", "height": 80, "text": "DB"},
+                {"type": "rect", "id": "r1", "width": 160, "height": "fit-content", "text": "框", "style": {"borderRadius": 8}},
                 {"type": "connector", "id": "c1", "from": "a", "to": "b", "text": "误用text"},
                 {"type": "text", "id": "t1", "text": "标题——含破折号", "width": "fit-content", "height": "fit-content"},
             ],
@@ -370,6 +374,7 @@ class CheckFeishuBoardTests(unittest.TestCase):
         errors, _ = self._run_board(board)
         self.assertTrue(any("cylinder" in e and "height" in e for e in errors))
         self.assertTrue(any("cylinder" in e and "width" in e for e in errors))
+        self.assertTrue(any("borderRadius" in e for e in errors))
         self.assertTrue(any("直接写在节点顶层" in e for e in errors))
         self.assertTrue(any("误用了 'text'" in e for e in errors))
         self.assertTrue(any("破折号" in e for e in errors))
@@ -406,7 +411,7 @@ class CheckFeishuBoardTests(unittest.TestCase):
         errors, warnings = self._run_board(board)
         self.assertEqual(errors, [])
         self.assertTrue(any("竖向 dagre 串联了 5 层" in w for w in warnings))
-        self.assertTrue(any("疑似夸张词" in w for w in warnings))
+        self.assertFalse(any("疑似夸张词" in w for w in warnings))
         self.assertTrue(any("折线 connector" in w for w in warnings))
 
     def test_board_coordinate_connector_and_decorative_rect(self) -> None:
@@ -470,7 +475,7 @@ class CheckFeishuBoardTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmpdir:
             xml_path = Path(tmpdir) / "doc.xml"
             xml_path.write_text(
-                "<title>测试</title><h1 seq=\"auto\">甲、乙</h1><p>核心抓手。</p>",
+                "<title>测试</title><h1 seq=\"auto\">甲、乙</h1><p>规则一；规则二；规则三；规则四</p>",
                 encoding="utf-8",
             )
             proc = subprocess.run(
@@ -532,6 +537,139 @@ class CheckHtmlTests(unittest.TestCase):
         self.assertIn("Optional: full-width overview diagram", text)
         self.assertIn("Optional: extra overview cards", text)
         self.assertIn("try { localStorage.setItem(storageKey, JSON.stringify(notes)); }", text)
+
+    def test_structural_errors_for_nav_narrow_containers_and_comparison_cards(self) -> None:
+        html = """<!doctype html>
+        <html><body>
+        <nav>
+          <a href="#overview" data-page-link="overview">总览</a>
+          <a href="#ghost" data-page-link="ghost">不存在</a>
+        </nav>
+        <section id="overview" data-page="overview">
+          <div class="span-4"><table><tr><td>窄表</td></tr></table></div>
+          <div class="span-6"><pre><code>narrow pre</code></pre></div>
+          <div class="comparison-card"><p>未用列表</p></div>
+        </section>
+        <section id="orphan" data-page="orphan"><p>无导航入口</p></section>
+        </body></html>
+        """
+        proc = self._run_html(html)
+        self.assertEqual(proc.returncode, 1)
+        self.assertIn("导航指向不存在的章节：ghost", proc.stdout)
+        self.assertIn("章节缺少导航入口：orphan", proc.stdout)
+        self.assertIn("发现 1 个表格位于窄栏或对比卡片内", proc.stdout)
+        self.assertIn("发现 1 个 pre 代码块位于窄栏或双栏对比卡片内", proc.stdout)
+        self.assertIn("发现 1 个 comparison-card 未使用列表", proc.stdout)
+
+
+class CheckMdTests(unittest.TestCase):
+    def _run_md(self, content: str):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            md_path = Path(tmpdir) / "design.md"
+            md_path.write_text(content, encoding="utf-8")
+            return check_md.check_markdown(md_path)
+
+    def test_clean_markdown_passes_and_ignores_fenced_code(self) -> None:
+        md = """# 订单查询改造方案
+
+## 1. 背景与目标
+
+旧接口串联多次查询，导致高峰期延迟升高。
+
+```go
+// TODO: keep code block ignored — order_service.go:123
+// step1 -> step2 -> step3
+```
+
+### 1.1 改造目标
+
+- 新增聚合查询接口，降低超时率。
+- 在说明里允许引用 `{{WHY}}` 占位符名称。
+"""
+        errors, warnings, stats = self._run_md(md)
+        self.assertEqual(errors, [])
+        self.assertEqual(warnings, [])
+        self.assertEqual(stats["headings"], 3)
+
+    def test_catches_objective_errors_and_structural_warnings(self) -> None:
+        long_bullet = "这是一条塞满多个独立规则的超长列表项。" * 16
+        long_para = "这是一段没有分层的超长连续说明文字。" * 20
+        md = f"""# 方案
+
+### 跳级标题
+
+正文包含未清理的 [待补充] 和 TODO: 补齐细节，还含破折号——以及源码行号 `order_service.go:214`。
+链接中的端口 https://example.com/a.go:8080 不应误报。
+
+- {long_bullet}
+
+{long_para}
+
+| 主线 | 覆盖链路 |
+| --- | --- |
+| 回归 | 切日锁单 -> 禁改数 -> 审批解耦 |
+"""
+        errors, warnings, _ = self._run_md(md)
+        self.assertTrue(any("跳级" in e for e in errors), errors)
+        self.assertTrue(any("[待补充" in e for e in errors), errors)
+        self.assertTrue(any("TODO:" in e for e in errors), errors)
+        self.assertTrue(any("破折号" in e for e in errors), errors)
+        self.assertTrue(any("order_service.go:214" in e for e in errors), errors)
+        self.assertFalse(any("8080" in e for e in errors), errors)
+        self.assertTrue(any("单条列表项过长" in w for w in warnings), warnings)
+        self.assertTrue(any("段落形成文字墙" in w for w in warnings), warnings)
+        self.assertTrue(any("多组箭头符号" in w for w in warnings), warnings)
+
+    def test_edge_cases_nested_fences_double_backticks_urls_indented_code_and_cli(self) -> None:
+        md = """# 边界样例
+
+````markdown
+```go
+// TODO: nested fence — foo.go:12
+// a -> b -> c
+```
+````
+
+正文含双反引号示例：``TODO: `x` — a -> b -> c``。
+支持多种协议与版本：grpc://svc.rs:50051、redis://cache.cc:6379、api.example.cc:8080、user.proto:1.2。
+<!-- comment one --> 正常正文 <!-- comment two -->
+
+    # 4-space indented shell comment
+    ### must not trigger heading skip
+
+## 第二章
+
+多处遗留：
+第一处 TODO: 补齐
+第二处 TODO: 补齐
+泄漏路径 src/main.rs:42。
+"""
+        errors, warnings, _ = self._run_md(md)
+        self.assertEqual(warnings, [], warnings)
+        todo_errors = [e for e in errors if "TODO:" in e]
+        self.assertEqual(len(todo_errors), 2, errors)
+        self.assertTrue(any("src/main.rs:42" in e for e in errors), errors)
+        self.assertFalse(any("foo.go:12" in e for e in errors), errors)
+        self.assertFalse(any("50051" in e or "6379" in e or "8080" in e or "proto:1" in e for e in errors), errors)
+        self.assertFalse(any("跳级" in e for e in errors), errors)
+
+        with tempfile.TemporaryDirectory() as tmpdir:
+            warn_md = Path(tmpdir) / "warn.md"
+            warn_md.write_text("# 标题\n\n步骤一 -> 步骤二 -> 步骤三\n", encoding="utf-8")
+            proc = subprocess.run(
+                [sys.executable, str(DESIGN_SCRIPTS_DIR / "check_md.py"), str(warn_md)],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertIn("CHECK errors=0 warnings=1", proc.stdout)
+
+            bad_utf8 = Path(tmpdir) / "bad.md"
+            bad_utf8.write_bytes(b"\xff\xfe")
+            b_errors, _, _ = check_md.check_markdown(bad_utf8)
+            self.assertEqual(len(b_errors), 1)
+            self.assertIn("UTF-8", b_errors[0])
 
 
 class SyncScriptTests(unittest.TestCase):
@@ -596,6 +734,93 @@ class SyncScriptTests(unittest.TestCase):
             self.assertEqual(r_chk.returncode, 0, r_chk.stdout + r_chk.stderr)
             self.assertNotIn("stale link", r_chk.stdout)
             self.assertTrue((active / "my-review").is_symlink())
+
+    def test_workbuddy_sync_backup_and_v1_migration(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            home = Path(tmpdir)
+            wb = home / "workbuddy-config"
+            wb.mkdir()
+            # Pre-existing real file to verify .bak backup behavior
+            claude_dir = home / ".claude"
+            claude_dir.mkdir()
+            existing_claude_md = claude_dir / "CLAUDE.md"
+            existing_claude_md.write_text("old custom rules", encoding="utf-8")
+
+            # v1 legacy install-state.json
+            legacy_skills = home / "v1-skills"
+            legacy_skills.mkdir()
+            old_skill = legacy_skills / "my-old-skill"
+            old_skill.mkdir()
+            state_dir = home / ".claude" / "my-matt-workflow"
+            state_dir.mkdir()
+            (state_dir / "install-state.json").write_text(
+                json.dumps({"skills_home": str(legacy_skills), "skills": ["my-old-skill"]}),
+                encoding="utf-8",
+            )
+
+            env = {
+                "HOME": str(home),
+                "WORKBUDDY_CONFIG_DIR": str(wb),
+                "PATH": "/usr/bin:/bin:/usr/local/bin",
+            }
+            sync_sh = str(REPO_ROOT / "scripts" / "sync.sh")
+
+            # Without --migrate-v1, --check must flag legacy installation
+            r_pre = subprocess.run([sync_sh, "--check"], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(r_pre.returncode, 1)
+            self.assertIn("legacy installation remains", r_pre.stdout)
+
+            # Run --migrate-v1 and verify backup, WorkBuddy symlinks, and cleanup
+            r_mig = subprocess.run([sync_sh, "--migrate-v1"], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(r_mig.returncode, 0, r_mig.stdout + r_mig.stderr)
+            self.assertFalse(old_skill.exists())
+            self.assertFalse(state_dir.exists())
+            self.assertTrue((wb / "MEMORY.md").is_symlink())
+            self.assertTrue((wb / "skills" / "my-tech-design").is_symlink())
+            self.assertTrue((home / ".grok" / "AGENTS.md").is_symlink())
+            self.assertEqual((home / ".grok" / "AGENTS.md").resolve(), (REPO_ROOT / "rules" / "global.md").resolve())
+            backups = list(claude_dir.glob("CLAUDE.md.bak.*"))
+            self.assertEqual(len(backups), 1)
+            self.assertEqual(backups[0].read_text(encoding="utf-8"), "old custom rules")
+            mdc_path = home / ".cursor" / "rules" / "my-matt-global.mdc"
+            self.assertTrue(mdc_path.is_file() and not mdc_path.is_symlink())
+            mdc_text = mdc_path.read_text(encoding="utf-8")
+            self.assertIn("alwaysApply: true", mdc_text)
+            self.assertIn((REPO_ROOT / "rules" / "global.md").read_text(encoding="utf-8"), mdc_text)
+
+            r_ok = subprocess.run([sync_sh, "--check"], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(r_ok.returncode, 0, r_ok.stdout + r_ok.stderr)
+
+            # Mutating generated .mdc (preserving marker) must fail --check and be repaired by sync.sh
+            mdc_path.write_text("description: 个人通用规则（由 my-matt-workflow scripts/sync.sh 自动生成，请勿手动编辑）\nstale", encoding="utf-8")
+            r_stale = subprocess.run([sync_sh, "--check"], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(r_stale.returncode, 1)
+            self.assertIn("out-of-sync", r_stale.stdout)
+            r_fix = subprocess.run([sync_sh], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(r_fix.returncode, 0, r_fix.stdout + r_fix.stderr)
+            r_ok2 = subprocess.run([sync_sh, "--check"], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(r_ok2.returncode, 0, r_ok2.stdout + r_ok2.stderr)
+
+            # Unmanaged user-authored .mdc must be backed up instead of silently overwritten
+            mdc_path.write_text("my hand-written rule", encoding="utf-8")
+            r_dry = subprocess.run([sync_sh, "--dry-run"], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(r_dry.returncode, 0, r_dry.stdout + r_dry.stderr)
+            self.assertIn("BACKUP", r_dry.stdout)
+            self.assertEqual(mdc_path.read_text(encoding="utf-8"), "my hand-written rule")
+
+            r_bak = subprocess.run([sync_sh], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(r_bak.returncode, 0, r_bak.stdout + r_bak.stderr)
+            mdc_backups = list(mdc_path.parent.glob("my-matt-global.mdc.bak.*"))
+            self.assertEqual(len(mdc_backups), 1)
+            self.assertEqual(mdc_backups[0].read_text(encoding="utf-8"), "my hand-written rule")
+
+            # Directory at .mdc target must fail cleanly without Python traceback
+            mdc_path.unlink()
+            mdc_path.mkdir()
+            r_dir = subprocess.run([sync_sh, "--check"], env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(r_dir.returncode, 1)
+            self.assertIn("not a regular file", r_dir.stdout)
+            self.assertNotIn("Traceback", r_dir.stderr)
 
 
 if __name__ == "__main__":

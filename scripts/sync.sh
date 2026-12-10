@@ -105,7 +105,7 @@ PY
 active_skill_dirs=("$HOME/.agents/skills" "$HOME/.claude/skills")
 legacy_skill_dirs=("$HOME/.cursor/skills" "$codex_home/skills")
 skill_dirs=("${active_skill_dirs[@]}" "${legacy_skill_dirs[@]}")
-scan_dirs=("${skill_dirs[@]}" "$HOME/.claude" "$codex_home")
+scan_dirs=("${skill_dirs[@]}" "$HOME/.claude" "$codex_home" "$HOME/.grok")
 if [ -n "$workbuddy_home" ]; then
     active_skill_dirs+=("$workbuddy_home/skills")
     skill_dirs+=("$workbuddy_home/skills")
@@ -195,6 +195,75 @@ sync_link() {
     action "LINK $target -> $source" ln -s -- "$source" "$target"
 }
 
+sync_mdc() {
+    local source=$1 target=$2 status backup
+    if [ ! -e "$source" ]; then problem "missing source $source"; return; fi
+    local mdc_marker="description: 个人通用规则（由 my-matt-workflow scripts/sync.sh 自动生成，请勿手动编辑）"
+    status=$(python3 - "$source" "$target" "$mdc_marker" <<'PY'
+import sys
+from pathlib import Path
+
+src = Path(sys.argv[1])
+dst = Path(sys.argv[2])
+marker = sys.argv[3]
+expected = f"---\n{marker}\nalwaysApply: true\n---\n\n" + src.read_text(encoding="utf-8")
+
+if dst.is_symlink():
+    print("SYMLINK")
+elif not dst.exists():
+    print("MISSING")
+elif not dst.is_file():
+    print("NOT_FILE")
+else:
+    try:
+        current = dst.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        print("UNMANAGED")
+    else:
+        if current == expected:
+            print("OK")
+        elif marker in current:
+            print("OUTDATED")
+        else:
+            print("UNMANAGED")
+PY
+)
+    if [ "$status" = "OK" ]; then
+        printf 'OK %s (generated from %s)\n' "$target" "$source"
+        return
+    fi
+    if [ "$status" = "NOT_FILE" ]; then
+        problem "target is not a regular file: $target"
+        return
+    fi
+    if $check; then
+        problem "out-of-sync $target (run ./scripts/sync.sh)"
+        return
+    fi
+    if [ ! -d "${target%/*}" ]; then
+        action "MKDIR ${target%/*}" mkdir -p -- "${target%/*}"
+    fi
+    if [ "$status" = "SYMLINK" ]; then
+        action "REMOVE symlink $target" rm -- "$target"
+    elif [ "$status" = "UNMANAGED" ]; then
+        backup="${target}.bak.$(date +%Y%m%d%H%M%S)"
+        action "BACKUP $target -> $backup" mv -- "$target" "$backup"
+    fi
+    printf 'GENERATE %s <- %s\n' "$target" "$source"
+    if ! $dry; then
+        python3 - "$source" "$target" "$mdc_marker" <<'PY'
+import sys
+from pathlib import Path
+
+src = Path(sys.argv[1])
+dst = Path(sys.argv[2])
+marker = sys.argv[3]
+expected = f"---\n{marker}\nalwaysApply: true\n---\n\n" + src.read_text(encoding="utf-8")
+dst.write_text(expected, encoding="utf-8")
+PY
+    fi
+}
+
 for source in "$repo"/skills/*; do
     [ -d "$source" ] || continue
     sync_link "$source" "$HOME/.agents/skills/${source##*/}"
@@ -205,6 +274,8 @@ for source in "$repo"/skills/*; do
 done
 sync_link "$repo/rules/global.md" "$HOME/.claude/CLAUDE.md"
 sync_link "$repo/rules/global.md" "$codex_home/AGENTS.md"
+sync_link "$repo/rules/global.md" "$HOME/.grok/AGENTS.md"
+sync_mdc "$repo/rules/global.md" "$HOME/.cursor/rules/my-matt-global.mdc"
 if [ -n "$workbuddy_home" ]; then
     sync_link "$repo/rules/global.md" "$workbuddy_home/MEMORY.md"
 fi

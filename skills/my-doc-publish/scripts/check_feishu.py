@@ -19,11 +19,6 @@ MANUAL_NUM_RE = re.compile(
 )
 PLACEHOLDER_RE = re.compile(r"\[待补充|TODO[:：]|{{\s*[^{}]+\s*}}")
 HARD_TODO_RE = re.compile(r"\[待补充|TODO[:：]")
-ALLOWED_COMPOUND_TERM_RE = re.compile(
-    r"缓存击穿|跨站请求伪造|请求伪造|伪造请求|伪造签名|签名伪造|伪造令牌|令牌伪造"
-)
-SUSPECT_BUZZWORD_RE = re.compile(r"击穿|收口|抓手|盲区|赋能|伪造|锁死|封死")
-STUTTER_WORD_RE = re.compile(r"(报表|任务|状态|配置|字段|模板|校验|接口)\s*\1")
 ARROW_TOKEN_RE = re.compile(r"->|→")
 DASH_RE = re.compile(r"—+")
 XML_DECL_RE = re.compile(r"^\s*<\?xml[^?]*\?>\s*", re.IGNORECASE)
@@ -37,8 +32,6 @@ MAX_FIVE_PLUS_TD_UNITS = 42
 EXTREME_TD_UNITS = 120
 MAX_TD_LI_UNITS = 70
 MAX_TD_CODE_CHARS = 68
-MAX_TD_INLINE_CODES = 5
-MAX_INLINE_CODES_IN_BLOCK = 6
 MAX_TABLE_COLS_FOR_DENSE = 5
 MAX_SEMICOLONS_IN_BLOCK = 3
 MAX_BOARD_RECTS = 16
@@ -57,6 +50,7 @@ ILLEGAL_STYLE_KEYS = {
     "borderWidth",
     "strokeWidth",
     "borderDash",
+    "borderRadius",
     "fill",
     "stroke",
     "color",
@@ -227,32 +221,6 @@ def direct_inline_code_count(elem: ET.Element) -> int:
     return count
 
 
-def direct_plain_text(elem: ET.Element) -> str:
-    parts = [elem.text or ""]
-    for ch in elem:
-        if ch.tag not in BLOCK_CONTAINERS:
-            parts.append("".join(ch.itertext()))
-        parts.append(ch.tail or "")
-    return "".join(parts)
-
-
-def count_subtree_accent_spans(elem: ET.Element) -> int:
-    cnt = 0
-
-    def visit(node: ET.Element, in_callout: bool) -> None:
-        nonlocal cnt
-        now_in_callout = in_callout or (node.tag == "callout")
-        if node.tag == "span" and not now_in_callout:
-            tc = node.attrib.get("text-color", "")
-            if "background-color" in node.attrib or (tc and tc != "gray"):
-                cnt += 1
-        for ch in node:
-            visit(ch, now_in_callout)
-
-    visit(elem, False)
-    return cnt
-
-
 def snippet(elem: ET.Element, limit: int = 36) -> str:
     raw = re.sub(r"\s+", " ", "".join(elem.itertext())).strip()
     return raw[:limit] + ("..." if len(raw) > limit else "")
@@ -376,7 +344,6 @@ def check_xml(
                 saw_overview_before_h1 = True
             saw_hr_before_next_h1 = False
 
-    body_accent_spans = 0
     reported_placeholders: set[str] = set()
     heading_texts: list[str] = []
 
@@ -391,7 +358,6 @@ def check_xml(
     def walk(
         node: ET.Element, ancestors: list[str], table_cols: int = 0, is_header_row: bool = False
     ) -> None:
-        nonlocal body_accent_spans
         tag = node.tag
         in_code = tag in {"pre", "code"} or "pre" in ancestors or "code" in ancestors
         if node.text:
@@ -399,11 +365,6 @@ def check_xml(
         if node.tail:
             parent_in_code = "pre" in ancestors or "code" in ancestors
             record_placeholder(node.tail, in_code=parent_in_code)
-
-        if tag == "span" and "callout" not in ancestors:
-            tc = node.attrib.get("text-color", "")
-            if "background-color" in node.attrib or (tc and tc != "gray"):
-                body_accent_spans += 1
 
         if tag in {"em", "i"} and "pre" not in ancestors and "code" not in ancestors:
             errors.append(
@@ -416,17 +377,6 @@ def check_xml(
 
         if tag in ({"title", "p", "li", "checkbox", "td", "th"} | HEADING_TAGS) and "pre" not in ancestors:
             non_code_text = direct_non_code_text(node, skip_p=(tag in {"li", "td", "th", "checkbox"}))
-            scrubbed = ALLOWED_COMPOUND_TERM_RE.sub("", non_code_text)
-            bw = SUSPECT_BUZZWORD_RE.search(scrubbed)
-            if bw:
-                warnings.append(
-                    f"正文出现疑似夸张词「{bw.group(0)}」（位于「{snippet(node)}」），请核对并改为平实准确的工程表述"
-                )
-            st = STUTTER_WORD_RE.search(non_code_text)
-            if st:
-                warnings.append(
-                    f"正文出现疑似重复词「{st.group(0)}」（位于「{snippet(node)}」），请核对是否为机械替换残留（若为『配置配置中心』等正常动宾短语可忽略）"
-                )
             if DASH_RE.search(non_code_text):
                 errors.append(
                     f"正文含破折号（位于「{snippet(node)}」），请按全局规范改用逗号、冒号、句号或括号（表格空项用 - 或 无）"
@@ -453,15 +403,10 @@ def check_xml(
                     f"<checkbox> 内禁止嵌套 <{bad_children[0]}> 块级标签（飞书会把复选框与文字拆成上下两行错位），请直接写行内文本如 <checkbox done=\"false\">核查内容</checkbox>：「{snippet(node)}」"
                 )
             cb_units = round(direct_text_units(node))
-            cb_codes = direct_inline_code_count(node)
             cb_non_code = direct_non_code_text(node)
             if cb_units > MAX_LI_DIRECT_UNITS:
                 warnings.append(
                     f"<checkbox> 单条核查项偏长（视觉字宽 {cb_units} > {MAX_LI_DIRECT_UNITS}），建议精炼核查条件并将长 SQL 或命令放入独立 <pre> 代码块：「{snippet(node)}」"
-                )
-            if cb_codes > MAX_INLINE_CODES_IN_BLOCK:
-                warnings.append(
-                    f"<checkbox> 内密集使用了 {cb_codes} 个 <code> 灰框（建议不超过 {MAX_INLINE_CODES_IN_BLOCK} 个），普通英文动作词请直接用正文：「{snippet(node)}」"
                 )
             if cb_non_code.count("；") >= MAX_SEMICOLONS_IN_BLOCK:
                 warnings.append(
@@ -543,7 +488,6 @@ def check_xml(
         if tag == "p" and "td" not in ancestors and "th" not in ancestors and "li" not in ancestors:
             units = round(direct_text_units(node))
             non_code_p = direct_non_code_text(node)
-            code_cnt = direct_inline_code_count(node)
             if units > EXTREME_PARAGRAPH_UNITS:
                 errors.append(
                     f"段落形成严重文字墙（视觉字宽 {units} > {EXTREME_PARAGRAPH_UNITS} 上限），请按逻辑层次拆成两段或列表/小表格：「{snippet(node)}」"
@@ -551,10 +495,6 @@ def check_xml(
             elif units > MAX_PARAGRAPH_UNITS:
                 warnings.append(
                     f"段落偏长（视觉字宽 {units} > {MAX_PARAGRAPH_UNITS}），若含多个前提或步骤建议按层次拆分：「{snippet(node)}」"
-                )
-            if code_cnt > MAX_INLINE_CODES_IN_BLOCK:
-                warnings.append(
-                    f"单段内密集使用了 {code_cnt} 个 <code> 灰框（建议不超过 {MAX_INLINE_CODES_IN_BLOCK} 个），普通英文动作词与大类名称请直接用正文：「{snippet(node)}」"
                 )
             if non_code_p.count("；") >= MAX_SEMICOLONS_IN_BLOCK:
                 warnings.append(
@@ -605,10 +545,6 @@ def check_xml(
             if td_codes >= 3 and "/" in (td_non_code or "") and re.fullmatch(r"[\s/]+", td_non_code or ""):
                 warnings.append(
                     f"表格单元格内将 {td_codes} 个枚举或标识用斜杠挤在同一格，若属状态定义或字段说明表请拆为一行一个枚举值：「{snippet(node)}」"
-                )
-            if td_codes > MAX_TD_INLINE_CODES:
-                warnings.append(
-                    f"表格单个单元格内密集使用了 {td_codes} 个 <code> 灰框（建议不超过 {MAX_TD_INLINE_CODES} 个），请检查是否应拆为多行：「{snippet(node)}」"
                 )
             for code_el in node.iter("code"):
                 ctext = (code_el.text or "").strip()
@@ -669,7 +605,6 @@ def check_xml(
 
         if tag == "li":
             units = round(direct_text_units(node))
-            direct_codes = direct_inline_code_count(node)
             li_non_code = direct_non_code_text(node)
             if "td" in ancestors:
                 if units > MAX_TD_LI_UNITS:
@@ -689,10 +624,6 @@ def check_xml(
                     warnings.append(
                         f"单条列表内连用了 {li_non_code.count('；')} 个分号罗列多项内容，建议拆分为嵌套子列表或小表格：「{snippet(node)}」"
                     )
-            if direct_codes > MAX_INLINE_CODES_IN_BLOCK:
-                warnings.append(
-                    f"单条列表内密集使用了 {direct_codes} 个 <code> 灰框（建议不超过 {MAX_INLINE_CODES_IN_BLOCK} 个），普通英文动作词请直接用正文：「{snippet(node)}」"
-                )
 
         next_ancestors = ancestors + [tag]
         if tag == "table":
@@ -723,36 +654,6 @@ def check_xml(
         1 for el in root.iter("span") if "background-color" in el.attrib
     )
     if not fragment:
-        if total_chars >= 1400 and callout_count <= 1 and grid_count == 0:
-            warnings.append(
-                "正文超过 1400 字但除文首总览外未使用 <grid> 对比卡或警示 <callout>，请核对是否有二元边界或高危红线可做视觉分层"
-            )
-        if total_chars >= 1800 and body_accent_spans < 3:
-            warnings.append(
-                f"白底正文与列表中仅使用了 {body_accent_spans} 处重点高亮或彩色 <span>（勿将高亮全塞在 <callout> 内），建议在各节白底关键结论处点亮核心短语"
-            )
-        if bg_span_count > 22:
-            warnings.append(
-                f"全文使用了 {bg_span_count} 处背景高亮 <span>，过多涂色会削弱重点信号（建议白底正文控制在 6 至 14 处核心短语）"
-            )
-        # Check second-half formatting drop-off on multi-chapter docs (split by chapters, not raw child count)
-        h1_indices = [i for i, ch in enumerate(children) if ch.tag == "h1"]
-        if total_chars >= 2200 and len(h1_indices) >= 3:
-            mid_idx = h1_indices[len(h1_indices) // 2]
-            second_half = children[mid_idx:]
-            sh_spans = sum(count_subtree_accent_spans(ch) for ch in second_half)
-            sh_callouts = sum(1 for ch in second_half for _ in ch.iter("callout"))
-            sh_grids = sum(1 for ch in second_half for _ in ch.iter("grid"))
-            sh_dels = sum(1 for ch in second_half for _ in ch.iter("del"))
-            sh_cues = sh_spans + sh_callouts + sh_grids + sh_dels
-            if sh_cues == 0:
-                warnings.append(
-                    "文档后半程章节无任何高亮/彩字 <span>、提示框 <callout>、<grid> 卡片或 <del> 标记，请核对后半部分章节是否需要补齐核心结论高亮、前置依赖/红线提示框或表内状态标色"
-                )
-            elif sh_spans == 0 or sh_cues < 3:
-                warnings.append(
-                    f"文档后半程视觉层次偏淡（后半部分彩色/高亮 <span> {sh_spans} 处，卡片与删除线合计 {sh_callouts + sh_grids + sh_dels} 处），建议核对是否需补充关键结论高亮或提示框"
-                )
         # Check section-skipping of trade-offs table in technical design docs
         is_tech_design = ("方案" in title_text or "设计" in title_text) and not any(
             kw in title_text
@@ -773,7 +674,6 @@ def check_xml(
         "callouts": callout_count,
         "grids": grid_count,
         "bg_spans": bg_span_count,
-        "body_spans": body_accent_spans,
         "whiteboards": sum(1 for _ in root.iter("whiteboard")),
         "warnings": len(warnings),
     }
@@ -806,12 +706,6 @@ def check_board(board_path: Path) -> tuple[list[str], list[str]]:
     shapes: list[dict] = []
 
     def check_node_text_common(txt: str) -> None:
-        scrub_b = ALLOWED_COMPOUND_TERM_RE.sub("", txt)
-        bw_b = SUSPECT_BUZZWORD_RE.search(scrub_b)
-        if bw_b:
-            warnings.append(
-                f"{board_path.name}: 画板节点出现疑似夸张词「{bw_b.group(0)}」（位于 {txt[:24]!r}），请核对并改为平实工程表述"
-            )
         if DASH_RE.search(txt):
             errors.append(
                 f"{board_path.name}: 画板节点含破折号（位于 {txt[:24]!r}），请改用逗号、冒号、括号或换行"

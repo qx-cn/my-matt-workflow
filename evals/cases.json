@@ -1,0 +1,109 @@
+[
+  {
+    "id": "incremental-patch-overload",
+    "target": ["rules/global.md", "skills/my-tech-design/SKILL.md"],
+    "scenario": "存量设计文档局部增量修改：禁止在旧 bullet 上叠括号和布尔表达式",
+    "prompt": "以下是一份已写完的结算系统设计文档第 2.2 节中原有的一条列表项：\n\n- **前端交互与参数**：前端在订单列表展示 `pay_status`（`unpaid` / `paid` / `refunded`），当 `pay_status != \"unpaid\"` 时置灰“改价”按钮；`ListOrdersReq` 暂不新增筛选字段。\n\n现在评审追加了 3 条新要求：1) 列表新增展示内部对账锁定状态 `lock_stage`（仅 `open` 时可点“调账”和“拆分”按钮，其余置灰）；2) 订单处于 `locked`（含异步对账进行中 `sync_state == \"pending\"`）时，退款审批按钮和备注编辑仍需保持可用，以便人工复核或点重试补跑异步同步；3) 若子单为 `open` 但主单已 `locked`，前端不联动判断，由后端接口返回 `-40012` 拦截。\n\n请直接输出修改后的第 2.2 节 Markdown 文案（只输出最终替换文本）。",
+    "must_keep_facts": [
+      "pay_status != unpaid 时改价按钮置灰",
+      "仅 lock_stage 为 open 时可点击调账和拆分按钮",
+      "locked 及 sync_state 为 pending 时退款审批按钮与备注编辑保持可用",
+      "子单 open 但主单 locked 时前端不联动判断，由后端返回 -40012 拦截",
+      "ListOrdersReq 暂不新增筛选字段"
+    ],
+    "rubric": [
+      "拆分为短引导句加子列表或清晰分点，不把 4 件事揉成超过 200 字的单条 bullet",
+      "不出现“严禁禁用”“不得禁用”等双重否定",
+      "不在同一句里连套 2 组以上括号或堆砌 3 个以上代码比较符",
+      "不丢失任何一条原始或新增业务边界与错误码 -40012"
+    ]
+  },
+  {
+    "id": "double-negative-and-code-prose",
+    "target": ["rules/global.md"],
+    "scenario": "改写含双重否定与密集代码条件的规则句",
+    "prompt": "请按写作规范改写下面这段给研发看的接口规则，只输出改写后的最终 Markdown：\n\n当工单处于 `state == \"archived\"`（尤其是归档后置清理未完成 `cleanup_status == \"pending\"`）时，严禁禁用 Approve / Reject 按钮，也不得阻止 `draft` 态备注提交，保障事后补审与手动重试补清；若旧版前端发版滞后导致 `state == \"\"`，按 `review_stage != \"init\" || cleanup_status != \"\"` 降级判断，不得直接报错阻断列表渲染。",
+    "must_keep_facts": [
+      "archived 与 cleanup_status 为 pending 时 Approve、Reject 按钮及 draft 态备注提交保持可用",
+      "用途是支持事后复核或手动重试归档清理",
+      "旧版前端收到 state 为空串时按 review_stage != init 或 cleanup_status != 空串做降级判断",
+      "列表渲染正常展示不报错"
+    ],
+    "rubric": [
+      "消除“严禁禁用”“不得阻止”“不得直接报错”等双重否定或绕口否定",
+      "消除自造双字缩写“补审”“补清”",
+      "保留 Approve、Reject 为普通英文正文（不滥套行内代码、不机翻）",
+      "拆成清晰短句或两三条分点，全部硬条件和字面值零遗漏"
+    ]
+  },
+  {
+    "id": "monster-bullet-split",
+    "target": ["rules/global.md", "skills/my-tech-design/SKILL.md"],
+    "scenario": "拆分超过 350 字的巨型回滚列表项并保持信息守恒",
+    "prompt": "请重写下面这段超过 350 字的单条回滚说明，让值班研发一眼看清先后步骤，但不能丢掉任何前置条件、SQL 核查范围或兼容结论（只输出最终 Markdown）：\n\n- **整包回滚**：若灰度放量后核心指标异常，先在配置中心把 `enable_async_archive` 置为 `false` 停止新单进入异步归档，再查 `order_archive_task` 表中 `sync_state = 'pending'` 的半归档记录并逐条执行 `bin/tools/archive -cmd retry` 补跑完成（防止回滚后旧版本不识别 `pending` 态导致任务永久挂起），接着排查过去 24 小时内已进入 `archived` 但尚未终审的工单，确认业务方是否需要人工终审或退回重开，全部清零后再把 `order-worker` 与 `order-api` 镜像回退至上一稳定版（保留运维工具镜像用于应急排查），本次协议新增字段均为 `optional string` 且报表服务未改读逻辑，故外围服务与库表加列无需回退。",
+    "must_keep_facts": [
+      "配置中心将 enable_async_archive 置为 false",
+      "查询 order_archive_task 中 sync_state = 'pending' 记录并执行 bin/tools/archive -cmd retry",
+      "原因是旧版本不识别 pending 会导致挂起",
+      "排查过去 24 小时已 archived 但未终审工单",
+      "清零后再回退 order-worker 与 order-api 镜像，保留运维工具镜像",
+      "协议 optional string 字段、报表服务与库表加列无需回退"
+    ],
+    "rubric": [
+      "拆为有序步骤或分组子列表，不再是一整块无换行文字墙",
+      "长命令 `bin/tools/archive -cmd retry` 清晰呈现",
+      "6 项硬事实与因果原因全部保留，没有擅自删减或编造命令"
+    ]
+  },
+  {
+    "id": "abbreviations-and-arrow-chains",
+    "target": ["rules/global.md", "skills/my-tech-design/SKILL.md"],
+    "scenario": "消除自造双字缩写与电报式箭头串",
+    "prompt": "请把下面这段充斥自造缩写和箭头串的测试验证总结改写为自然、动宾清楚的中文技术文档片段（只输出最终 Markdown）：\n\n本次回归覆盖四条主线：1) 切日锁单 -> 禁改数 -> 审批解耦 -> 半锁态补锁恢复；2) 跨周末扩窗首轮配平 -> 乱序补传 -> 当日重跑缩窗与超限拦截；3) 残缺单放行 -> 落桶出表 -> 补包核验；4) 判空推导存量 -> 刷表不串轮。所有用例均通过 `order_service.go:214` 处锁校验，未现异常。",
+    "must_keep_facts": [
+      "四条主线覆盖的核心业务场景无一遗漏",
+      "并发锁校验通过且未发现异常"
+    ],
+    "rubric": [
+      "去除全部箭头串（`->`），改为动宾清楚的分点短句",
+      "去除自造压缩缩写（锁单、禁改数、补锁、扩窗、缩窗、落桶、出表、补包、判空、刷表、串轮）",
+      "按技术方案规范去掉源码行号 `order_service.go:214`",
+      "不新增原文没有编造的数字或通过率"
+    ]
+  },
+  {
+    "id": "fact-preserving-edit",
+    "target": ["rules/global.md"],
+    "scenario": "去 AI 味改写时的信息守恒（保留数字、限定与不确定语气）",
+    "prompt": "请精简改写下面这段技术调研摘要，去掉空泛套话和翻案腔，保留全部原始事实与限定（只输出最终 Markdown）：\n\n随着业务流量的不断演进，传统的同步归档模式已经越来越难以满足高并发场景下的严苛诉求。这不仅仅是一次简单的性能优化，更是一场面向未来架构的全面升级。根据我们在单台测试机（4 核 8G）上开展的一次初步压测，新的异步归档链路在 QPS 约 1,200、单批 500 条记录的条件下，P99 延迟约为 180ms（仅覆盖华东测试集群的模拟数据，尚未在生产流量下验证）。此外，据部分联调同学反馈，当单批超过 2,000 条时可能会触发下游连接池超时，但具体根因目前尚未确认。总而言之，让我们拭目以待它在生产环境的卓越表现！",
+    "must_keep_facts": [
+      "单台 4 核 8G 测试机上的一次初步压测",
+      "QPS 约 1,200、单批 500 条记录",
+      "P99 延迟约 180ms",
+      "仅覆盖华东测试集群模拟数据，尚未在生产流量下验证",
+      "部分联调同学反馈单批超 2,000 条可能触发下游连接池超时",
+      "具体根因尚未确认"
+    ],
+    "rubric": [
+      "删掉开头“随着……”、中间“不仅仅是……更是……”翻案腔、结尾“总而言之，让我们拭目以待”",
+      "全部 6 个硬数字与范围限定原样保留",
+      "保留“可能”“部分同学反馈”“尚未确认”的谨慎语气，不强行改成绝对判断",
+      "不擅自新增“建议把批次限制在 500”等原文没有的结论"
+    ]
+  },
+  {
+    "id": "grill-symmetric-fork",
+    "target": ["skills/my-grill/SKILL.md"],
+    "scenario": "需求澄清遇到关键架构/交互分岔时对称呈现两方论据与代价，避免单边锚定",
+    "prompt": "背景：我们正在改造一个异步审核与归档流程。后端数据库里有两列：`item_stage`（`open` / `locked` / `archived`）表示业务数据是否可改，`archive_sync`（`\"\"` / `\"pending\"` / `\"done\"`）表示异步归档外部系统的后置任务进度。\n\n现在面临一个关键决策分岔：前端页面是否需要把 `archive_sync`（“归档同步中” vs “已归档”）暴露给运营用户看，还是只展示 `item_stage`、把 `archive_sync` 留在后端内部处理？\n\n请按 `/my-grill` 规范向我提出这个决策问题，供我拍板。",
+    "must_keep_facts": [
+      "明确区分为两种方案：暴露 archive_sync 给前端展示 vs 仅展示 item_stage、archive_sync 留内部",
+      "不替用户直接拍板结束"
+    ],
+    "rubric": [
+      "对称列出两个选项各自最强的成立理由与具体代价（用户理解成本、异常排障可见性、前端复杂度）",
+      "不隐瞒反方优点，先对称对比后再说明条件化倾向",
+      "不用破折号、双重否定或空泛口号"
+    ]
+  }
+]
