@@ -85,4 +85,4 @@ disable-model-invocation: true
 3. **衔接发布**：
    - 仅留本地 `.md` 时直接交付路径。
    - 需要发飞书或出本地 HTML 时，读取同级目录 `../my-doc-publish/SKILL.md` 完成排版与校验（长会话可派新子 Agent，传入定稿、发布 Skill 和 `../../rules/global.md` 的绝对路径）。
-   - 属重要评审方案时，交付末尾可提醒按需运行 `my-review` 做独立审查，不自动拉起子 Agent。
+   - 重要方案交付时可提醒用户按需运行 `my-review` 全面评审。若只关心表达，可指定“审写作”。不自动发起审查。

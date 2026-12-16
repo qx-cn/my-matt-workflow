@@ -8,6 +8,8 @@
 
 讨论本仓库的设计取舍、增删规则或评估写法时，按主题查阅[编写与审核参考](docs/authoring-guidance.md)，用网页检索工具核对原始出处，给出原文关键句、链接和适用范围，区分官方结论、实证研究边界与项目判断。该文档只用于维护本仓规则，日常业务写作和运行 Skill 时无需读取；只做细微措辞调整或修脚本时也不用重新抓取网页。
 
+讨论既有设计取舍、考虑恢复已退役机制或分析重复失误时，按主题查阅[工程经验](docs/engineering-lessons.md)，核实当初的适用条件是否仍然成立。
+
 ---
 
 ## 2. 维护自检清单
@@ -25,8 +27,9 @@
      - `my-grill`：先查代码再分批提问对齐需求，对关键架构/契约分岔对称呈现各方论据与代价。
      - `my-tech-design`：工程文档内容与结构写作的唯一事实源，产出纯 Markdown 定稿并规范存量文档增量演进。
      - `my-doc-publish`：将定稿渲染为飞书云文档（含画板）或本地交互式 HTML，仅保留脚本拦不住的排版与构图 Gotchas。
-     - `my-review`：独立只读审查流程与分级标尺，按路径直接引用上游规范文件，不抄写条文副本。
-   - 改动规则或 Skill 行为后，同步核对运行时关联文件（`rules/global.md`、同目录模板与脚本、`my-review/SKILL.md`、`docs/authoring-guidance.md`、`evals/cases.json`）。
+     - `my-review`：按用户目标选择材料，独立只读审查，分级报告发现与证据缺口。直接引用适用规范，不抄写条文副本。
+   - 改动规则或 Skill 行为后，同步核对相关全局规则、模板、脚本、审查要求、维护资料与评测。
+   - 规则、宿主或测试证据变化时，只复核受影响的经验。旧版结论注明版本，被推翻的说明纠正理由。无复用价值的删除并修正引用。
 3. **手动触发、客观脚本兜底与回归验证**
    - 4 个核心 Skill 保持手动触发（`disable-model-invocation: true` 且 `openai.yaml` 设 `allow_implicit_invocation: false`），跨阶段衔接按 Skill 名称引用，不在 `global.md` 硬编码本机绝对路径。
    - **脚本只查客观机器问题，不做主观文风配额**：避免在提示词里重复背诵脚本已拦截的语法细则（Lint Leakage），也不在脚本里堆砌易诱发刷分博弈的色块/词表配额。
@@ -35,7 +38,7 @@
      - `python3 skills/my-tech-design/scripts/check_md.py <md路径>`
      - `python3 skills/my-doc-publish/scripts/check_html.py <html路径>`
      - `python3 skills/my-doc-publish/scripts/check_feishu.py <xml路径> [board.json ...]`
-   - 本仓自审边界：修改核心规则或写作规范时，用 `evals/cases.json` 做改前/改后盲测对照，不用待审的新版 `my-review` 自举批准自己。
+   - 本仓自审边界：修改核心规则或写作规范时，按[评测规程](evals/README.md)用 `evals/cases.json` 做改前、改后盲测。改审查行为时还要测真实缺陷和正常对照。不能用待审的新版 `my-review` 批准自身改动。
 4. **不要重新引入的废弃设计**
    - 不重新引入双轨文档（重型代码级 `spec.md` 与评审 `design.md` 并行）或独立 `decided.md` 流水账。
    - 不在脚本里重新加入主观色块计数、行内 `<code>` 个数上限或黑名单打地鼠，也不在 Skill 里引入“白板默念”类验证仪式。

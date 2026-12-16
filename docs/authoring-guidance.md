@@ -2,6 +2,8 @@
 
 本文供本仓库迭代规则和 Skill 时按主题查阅，保存当前设计依据、研究边界及验证方法。本文不是另一份执行规范，普通业务写作和 Skill 运行无需读取；外部资料在相关迭代中按需重新查证，不设定期巡检。
 
+本仓踩过的坑、选择理由和重评条件见[工程经验](engineering-lessons.md)。[Diátaxis](https://diataxis.fr/explanation/) 将解释与操作指导分开。[Martin Fowler](https://martinfowler.com/bliki/ArchitectureDecisionRecord.html) 强调记录“the decision, the context for making it, and significant ramifications”。本仓借用这种写法，不要求每次改动另建记录。
+
 ---
 
 ## 1. 维护归属与设计理由
@@ -21,7 +23,7 @@
 
 文件数和行数都不能单独证明维护成本下降。宿主运行时会将常驻规则、项目准则与所调用的 Skill 合并注入同一上下文，而 [Claude Code Memory](https://code.claude.com/docs/en/memory#write-effective-instructions) 指出：“if two instructions contradict each other, Claude may pick one arbitrarily”。
 
-因此规则含义或边界改变时，需同步核对关联文件中的上下游规则、模板、校验脚本及设计理由；需要例外时回上游收窄适用前提，不在局部硬写矛盾条文。规范已在上下文中时无需反复读取，仅有文件路径或软链也不能证明执行者已读到正文。
+规则有例外时，先核对上游条文的适用前提，避免在下游另写矛盾定义。区分文件大小、实际注入与输出变化，见[安装、加载与行为](engineering-lessons.md#安装加载与行为是三件事)。
 
 ### 内容写作与视觉排版的阶段解耦
 
@@ -47,8 +49,7 @@
   - [When to fold subagents into your main agent loop (2026-10)](https://claude.com/resources/articles/building-agents-when-to-fold-subagents-into-your-main-agent-loop) 强调默认单主循环加按需加载，只在上下文膨胀、并行独立任务或盲读去偏时派子 Agent。
 - **确定性门禁与防范 Goodhart 刷分博弈**：
   - [Claude Code 官方最佳实践](https://code.claude.com/docs/en/best-practices) 指出反复加粗仍易漏掉的客观要求应交给脚本或 Hook，[OpenAI Harness Engineering](https://openai.com/index/harness-engineering/) 强调在报错中注入修复指令。
-  - 本项目实战观察到：一旦校验脚本把主观文风指标（单段 `<code>` 个数、全文高亮次数、后半程色块配额、词表黑名单）列入清零目标，模型会为消告警而扒掉合法标识符的 `<code>` 或机械刷色块。
-  - 因此本仓确立“脚本只管客观机器问题、Skill 不复述脚本已拦细则（消除 Lint Leakage）”边界，并用 `check_md.py` 守住 Markdown 源稿底线。
+  - 哪些问题能可靠判定，见[文风配额的反例](engineering-lessons.md#为什么不按文风配额验收)。脚本的职责以[仓库准则](../AGENTS.md)为准。
 - **规则配置实证研究的结论边界与矛盾**：
   - [Configuration Smells in AGENTS.md Files (arXiv:2606.15828v3)](https://arxiv.org/html/2606.15828v3) 通过灰文献综述与 100 个仓库静态分析归纳了 Lint Leakage（62%）、Context Bloat（42%）和 Skill Leakage（35%）等配置异味分类，但未跑 Agent 性能基准，不构成因果证明。
   - [Evaluating AGENTS.md (arXiv:2602.11988)](https://arxiv.org/abs/2602.11988) 在开源 Python 仓上测得 LLM 自动生成的 `/init` 上下文文件会拉低成功率并抬高成本，而人类手写文件在 AGENTbench 上平均略升约 4%（步数与成本同样上升）。
@@ -59,7 +60,7 @@
   - [Anthropic Prompting Best Practices](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices) 指出模型会模仿提示词自身的格式与文风（“The formatting style used in your prompt might influence Claude's response style”）。
   - [Prompting Claude Fable 5.2](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/prompting-claude-fable-5-2) 建议面向低上下文读者写短句、一句一意、主动语态，同时提醒硬性字数限制会把强模型行文切碎。
   - [How AI agents shape experts' judgment calls (Anthropic, 2026-10)](https://www.anthropic.com/research/agents-judgment-calls) 实证 50 名专家在 Agent 带倾向推荐时有 86% 随其偏移且 77% 事后复述 Agent 论点却误以为出自独立判断；本仓据此在 `my-grill` 规定关键架构/契约分岔必须先对称呈现各方最强论据与代价。
-- **小型脱敏 Eval 闭环**：参考 [OpenAI: Testing Agent Skills Systematically with Evals](https://developers.openai.com/blog/eval-skills) 与 [How the Claude Code team does code review](https://claude.dev/blog/solving-code-review-at-anthropic/)，本仓在 `evals/cases.json` 沉淀真实踩坑脱敏难例，修改规则前后用同模型盲跑对照，避免凭感觉改词。
+- **脱敏回归**：参考 [OpenAI 的 Skill 评测](https://developers.openai.com/blog/eval-skills) 与 [Claude Code 团队的审查实践](https://claude.dev/blog/solving-code-review-at-anthropic/)，把真实失误和正常对照留在 [评测集](../evals/README.md)，不把整套题目变成日常检查清单。
 
 [OpenAI 的 GPT-6 Astra 编写建议](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra) 强调精确的触发描述、避免把 Skill 写成僵化行程单，并提醒：“consider which models will use the instructions you leave behind”。这支持在经济档模型（如轻量快速模型）上实测拆分步骤与客观脚本兜底，不在未验证时盲目删掉关键边界。
 
@@ -115,7 +116,7 @@
 - **三级任务梯度与退役重叠多文档**：
   - [Cursor Agent 最佳实践](https://cursor.com/blog/agent-best-practices) 指出极简单改动无需先写计划（“Not every task needs a detailed plan. For quick changes... jumping straight to the agent is fine”），[Cursor Dynamic Planning](https://cursor.com/blog/dynamic-planning-agents) 支持单人中等改动用内置动态计划。
   - [Martin Fowler 站点对 Spec-Driven Development 的实测反思](https://martinfowler.com/articles/exploring-gen-ai/sdd-3-tools.html) 指出多步 SDD 工具生成大量重叠且照抄代码的 Markdown 文件（“They were repetitive, both with each other, and with the code that already existed... I'd rather review code than all these markdown files”）。
-  - 本项目据此确立三级梯度：极小改动直接编码，单人中等改动用内置 Plan Mode，跨模块或需团队评审的需求在设计期默认维护一份本地 `design.md` 与对应的飞书文档（上线期按需另出《发布文档》与《测试报告》，多独立子系统或多评审团队按评审边界拆分）。
+  - 本仓的[工作流选择](../README.md#日常使用流程)还取决于承诺能否持续更新，见[为什么退役长期规格](engineering-lessons.md#为什么退役长期规格)。
 - **跨厂商冲突裁决（OpenAI / Google / 外部画板技能）**：
   - **对比 OpenAI Harness Engineering**：[OpenAI Harness Engineering](https://openai.com/index/harness-engineering/) 面向零人工编码新建仓，指出云端文档对仓库内 Agent 不可见（“Knowledge that lives in Google Docs... are not accessible to the system”）。本仓采纳其“守住不变量不微操实现”与“报错注入修复指引”，并同步本地 `.agent/work/<主题>/design.md`。
   - **对比 Google Design Docs**：[Design Docs at Google](https://www.industrialempathy.com/posts/design-docs-at-google/) 反对在纯散文设计文档中粘贴表结构与接口定义（“copy-pasting complete schema definitions should be avoided”）。因本项目的 `design.md` 同时充当新会话编码的契约基线，故采取折中方案：只贴本次新增或修改的增量 DDL（如 `ALTER TABLE`）与变更 Proto 片段，不复制未改动的存量完整表结构。
@@ -161,7 +162,7 @@
     - 选用代码真实标识符与现代汉语日常词，把源码注释中的生硬译词转译为日常动宾短句（参考 [中文技术文档写作风格指南](https://zh-style-guide.readthedocs.io/_/downloads/zh-cn/latest/pdf/) 与 [简明技术中文规范](https://github.com/mzopedia/simplified-technical-chinese/blob/HEAD/%E8%A7%84%E8%8C%83.md)）。
     - 在 `TEMPLATES.md` 区分格式样例型文件与需列全量映射表的业务路由/字典配置，避免单业务长样本过拟合。
     - 通过 `check_md.py` 源稿客观检查与关键评审稿 `my-review` 独立盲读消除同会话自检盲点（移除“白板默念”仪式；参考 [WMT 2026 MELT](https://aclanthology.org/2026.wmt-main.25/)“verification contributes most to quality improvement”）。
-  - **审查意见自身的表达边界（本项目工程判断）**：审查报告同样由模型生成，如果只要求查别人、不约定自身怎么写，容易输出空泛套话或把生硬改写稿带回定稿。因此 `my-review` 显式把分级与输出要求传给审查子 Agent，用“同事当面提问题”加 1 句正向示范定下表达口径（不写反面套话例句），约定只指卡点不必整段代写，并在修复阶段要求主 Agent 按写作规范自行重写。
+  - 审查意见本身也需要让读者看懂触发条件和后果。见[复查与解释的区别](engineering-lessons.md#修复复查能证明什么)及[报告示例](../skills/my-review/SKILL.md#2-分级与输出要求)。
 - **配图策划与预览复核**：
   - **四层嵌套理论**：[Tamara Munzner: A Nested Model for Visualization Design and Validation (IEEE TVCG 2009)](https://www.cs.ubc.ca/labs/imager/tr/2009/NestedModel/NestedModel.pdf) 将可视化设计拆为问题定性、数据与操作抽象、视觉编码选型和布局算法四层，指出上游选材失误必然级联到下游（原文：“an upstream error inevitably cascades to all downstream levels”）。
   - **空间索引与符号学原则**：[Larkin & Simon (Cognitive Science 1987)](https://doi.org/10.1111/j.1551-6708.1987.tb00863.x) 证明相邻摆放同一对象的新旧状态可降低工作记忆负荷；[Daniel Moody (IEEE TSE 2009)](https://doi.org/10.1109/tse.2009.67) 提出 Cognitive Fit、Complexity Management 与 Dual Coding 三原则。
@@ -195,3 +196,42 @@
 ## 5. 验证方法与未验证假设
 
 改动前固定问题基线与判定标准，优先使用未参与规则编写的真实跨项目样本（Held-out Case）以及目标经济档模型做端到端生成与人类阅读体验对照，不由待审的新版 `my-review` 自举批准自身产出。具体现场材料存于本地非同步目录，不提交公开仓库。
+
+### 审查入口和规则的取舍
+
+[OpenAI 编写指南](https://developers.openai.com/plugins/build/skills)建议“Split workflows when they have different triggers, inputs, or success criteria.” 它没有规定每项判断都要有独立命令。[Anthropic](https://www.anthropic.com/research/building-effective-agents)指出分流的前提是“classification can be handled accurately”。
+
+本仓暂时保留一个手动入口。先区分选错目标、缺少材料、判断错误和汇总失真。只有反复选错目标，且同一套资料下分立入口的对照结果更好，才值得讨论迁移。历史反馈可以提出假设，用户采纳意见并不能证明缺陷已复现。
+
+不同宿主对隐藏命令的解释也有差别。`user-invocable: false` 在 [Claude Code](https://code.claude.com/docs/en/skills) 中允许模型调用，在 [Grok Build 终端](https://docs.grok.com/build/features/skills-plugins-marketplaces) 则“hides it from you and from the model”。[Codex](https://learn.chatgpt.com/docs/build-skills) 另设隐式调用策略。共享知识优先引用原始文件，不依赖自动串联隐藏命令。
+
+### 如何判断新规则有没有用
+
+[Agent Skills](https://agentskills.io/skill-creation/best-practices)建议教模型“how to approach a class of problems”。运行时只保留能改变判断的前提、方法和短例子。先比较最小改动，再试着移除新增提示。若移除后效果相当，保留更简单的版本。
+
+[CheckList（ACL 2020）](https://aclanthology.org/2020.acl-main.442.pdf)区分基本功能、不变性和定向变化。这里借用行为测试思路：同稿换成相反的适用约定，判断应随之改变。只换无关标题，判断应保持不变。原研究针对自然语言处理任务，不能证明某种 Skill 在本机有效。
+
+### 需求、实现与测试可能同时遗漏
+
+[NASA 系统工程手册 §4.2](https://www.nasa.gov/reference/4-2-technical-requirements-definition/)提醒设计者“must not rely solely on the requirements received”。[Google 测试实践](https://testing.googleblog.com/2014/07/testing-on-toilet-dont-put-logic-in.html)指出测试复用实现中的错误逻辑可能“incorrectly pass if the production code has the same bug”。
+
+见[同一行为在三种约定下的判断](engineering-lessons.md#设计与实现一起漏掉的对象)与[独立审查的材料边界](engineering-lessons.md#独立审查需要保留的事实)。
+
+[ContextCRBench §4.2.1](https://arxiv.org/html/2511.07017v2) 在代码质量分类任务中观察到变更意图的价值。[AACR-Bench](https://arxiv.org/html/2601.19494v3) 则发现“context retrieval is not universally beneficial”。两者均未验证本仓的运行配置能提高检出率。[跨模块取证](engineering-lessons.md#目录边界切断了哪条路径)仍需结合任务验证。
+
+业务仓可把已确认的失败路径写进现有验收表，再转成回归测试：
+
+- 按 [Go 官方异步测试实践](https://go.dev/blog/testing-time) 控制时钟和完成信号。例如先让依赖受理，再暂停交付，检查消费者是否提前读到了空结果。故障恢复后还要观察任务能否继续。
+- 按 [Hypothesis 的状态测试思路](https://hypothesis.readthedocs.io/en/latest/stateful.html) 串联可达动作。例如先确认部分章节，再尝试发布。先用短序列复现，不要求所有项目安装框架。
+- CI 在隔离环境运行行为测试。用同一断言在错误版复现、修正后通过，并核实故障注入确实命中目标调用。静态检查只拦确定性问题，不能仅凭一次返回 `false` 判定吞错。以上是接入示例，日常只读审查不自动执行这些操作。
+
+### 为什么还要检查评测本身
+
+- **隔离**：[Agent Skills 评测指南](https://agentskills.io/skill-creation/evaluating-skills)要求“Each eval run should start with a clean context”。新会话能隔离对话，但不能保证评分答案或后续提交不可读。
+- **比较**：[Anthropic 统计评测](https://www.anthropic.com/research/statistical-approach-to-model-evals)建议“Analyze paired differences”。同题比较减少难度差异。重复运行衡量波动，不增加独立事件数。[连续成功](https://www.anthropic.com/research/demystifying-evals-for-ai-agents)与单次检出回答的是不同问题。
+- **校准**：[OpenAI 评测实践](https://developers.openai.com/api/docs/guides/evaluation-best-practices)：“Use human feedback to calibrate automated scoring.” 历史评论可能漏掉真实缺陷，见 [AACR-Bench](https://arxiv.org/html/2601.19494v3)。评分时先核实新增发现，不因答案更长或条目更多就判优。
+- **外推**：[SkillsBench](https://arxiv.org/html/2602.12670v4)研究任务附带的 Skill，并非用户菜单数量。[复核研究](https://arxiv.org/html/2611.33943v1)指出少量重复运行和评分偏差可能误导结论。两者都不能给本仓设定入口个数或可靠性阈值。
+
+具体派题、对照和停止条件只在[评测规程](../evals/README.md)维护。
+
+[Agent Skills](https://agentskills.io/skill-creation/best-practices) 提醒“Read agent execution traces, not just final outputs.” [OpenAI](https://developers.openai.com/blog/eval-skills) 区分过程与结果。[Anthropic](https://www.anthropic.com/research/demystifying-evals-for-ai-agents) 指出满分题能跟踪回退，但无法衡量提升。见[本仓对照的局限](engineering-lessons.md#旧题满分之后还测什么)。

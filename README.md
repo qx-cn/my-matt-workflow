@@ -23,8 +23,21 @@ Grok Build、Claude Code 和 WorkBuddy 里敲 `/my-grill`，Codex 里敲 `$my-gr
   1. **对齐边界（可选）**：运行 `/my-grill`，查清代码现状、对称评估关键分岔，得到定稿摘要。
   2. **起草并校验源稿**：运行 `/my-tech-design`（加“发到飞书”或“出本地 HTML”可自动衔接发布）。复杂方案按“上半区评审主干 + 下半区编码契约附录”组织，产出 `design.md` 后运行 `check_md.py` 清除客观缺陷。
   3. **增量更新文档**：评审或编码期需改方案时，运行 `/my-doc-publish <飞书链接> <修改意见>` 局部更新飞书（保留原画板和评论）并同步回 `design.md`（也可先改本地 `design.md` 再局部同步飞书）。禁止往已有 bullet 或括号里硬塞新条件，包含超过 1 个主题或并列条件达到 3 项时，原地拆成短引导句加子列表或小表。
-  4. **按定稿实施与独立审查**：对照源码和 `design.md` 实施并补齐验收测试。涉及存量数据、并发锁、对外契约或回滚兼容时，可运行 `/my-review` 独立审查，只修确认成立的“必须修”，“建议”由作者决定。
+  4. **按定稿实施与独立审查**：对照源码和 `design.md` 实施并补齐验收测试。涉及存量数据、并发锁、对外契约或回滚兼容时，可运行 `/my-review` 独立审查。
 - **已有 Markdown 单独发布**：直接运行 `/my-doc-publish @xxx.md` 发飞书或出本地 HTML。
+
+### 一次发起审查
+
+直接说要判断什么。单独请求审查只会收到报告，修复需要另行授权。Codex 用 `$my-review`，例如 `$my-review @xxx.md 审写作`。
+
+- `/my-review @xxx.md 审写作`：只看表达。要检查改稿是否改变原意，再提供旧稿或差异。
+- `/my-review @通知.md 按 @场馆规则.md 审`：只核对指定的规则。两份文件都需要在当前会话可读。
+- `/my-review @design.md 全面评审`：先盲读，再对照需求、源码和规范，合并相同根因。
+- `/my-review 当前分支`：检查本次改动及关联影响。`/my-review 复查上次修复` 只核实原问题与补丁影响。
+
+上下文只有一个明确的待审对象时，直接输入 `/my-review` 即可。没有发现问题不等于已通过测试或可合入。
+
+有实际场景时，可以补充经过和期望，不必先诊断原因。例如：“`/my-review 当前分支`。昨天设备离线，用户提交了请求。今天设备恢复后，用户凭原编号再次取件。按约定他应该能拿到结果。请核对这条路径。”没有额外配置也能发起审查。
 
 ---
 
@@ -59,7 +72,7 @@ Grok Build、Claude Code 和 WorkBuddy 里敲 `/my-grill`，Codex 里敲 `$my-gr
 # 检查软链状态、.mdc 生成一致性与 rules/global.md 4000 字符上限
 ./scripts/sync.sh --check
 
-# 运行脚本与同步逻辑的单元测试
+# 运行脚本、同步逻辑与脱敏行为样本的单元测试
 python3 -m unittest discover -s tests -p 'test_*.py'
 
 # 检查 Markdown 源稿客观缺陷（占位符、源码行号泄露、破折号、超长单条列表、箭头串）
@@ -71,3 +84,9 @@ python3 skills/my-doc-publish/scripts/check_feishu.py <design.xml> [board1.json 
 # 检查本地 HTML 导航完整性与窄栏防截断
 python3 skills/my-doc-publish/scripts/check_html.py <design.html>
 ```
+
+## 维护资料
+
+- 查官方建议、研究结论及适用边界，见[编写与审核参考](docs/authoring-guidance.md)。
+- 查本仓为何做过某项取舍、何时值得重评，见[工程经验](docs/engineering-lessons.md)。
+- 比较改动前后的实际输出，见[评测规程](evals/README.md)。单元测试不会调用模型。

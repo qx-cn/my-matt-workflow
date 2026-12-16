@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = REPO_ROOT / "skills" / "my-doc-publish" / "scripts"
@@ -673,6 +675,42 @@ class CheckMdTests(unittest.TestCase):
 
 
 class SyncScriptTests(unittest.TestCase):
+    def test_review_links_in_isolated_host_directories(self) -> None:
+        with tempfile.TemporaryDirectory() as tmpdir:
+            outer = Path(tmpdir) / "personal"
+            outer.mkdir()
+            marker = outer / "AGENTS.md"
+            marker.write_text("personal", encoding="utf-8")
+            home = Path(tmpdir) / "trial"
+            home.mkdir()
+            with patch.dict(os.environ, CODEX_HOME=str(outer), WORKBUDDY_CONFIG_DIR=str(outer)):
+                env = {
+                    "HOME": str(home),
+                    "PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/local/bin",
+                    "CODEX_HOME": str(home / "codex"),
+                    "WORKBUDDY_CONFIG_DIR": str(home / "wb"),
+                }
+                for args in ([], ["--check"]):
+                    proc = subprocess.run(
+                        [str(REPO_ROOT / "scripts/sync.sh"), *args], env=env,
+                        cwd=home, capture_output=True, text=True,
+                    )
+                    self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            self.assertEqual(list(outer.iterdir()), [marker])
+            self.assertEqual(marker.read_text(encoding="utf-8"), "personal")
+            for folder in (".agents", ".claude", ".gemini/config", "wb"):
+                installed = home / folder / "skills/my-review"
+                self.assertTrue(installed.is_symlink())
+                skill = (installed / "SKILL.md").resolve(strict=True)
+                self.assertEqual(skill, REPO_ROOT / "skills/my-review/SKILL.md")
+                self.assertEqual(
+                    (skill.parent / "../../rules/global.md").resolve(strict=True),
+                    (home / "codex/AGENTS.md").resolve(strict=True),
+                )
+                self.assertIn("disable-model-invocation: true", skill.read_text(encoding="utf-8").split("---")[1])
+                policy = (installed / "agents/openai.yaml").read_text(encoding="utf-8")
+                self.assertIn("allow_implicit_invocation: false", policy)
+
     def test_independent_legacy_directory_symlink_only_cleans_managed_skill_links(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             home = Path(tmpdir)
